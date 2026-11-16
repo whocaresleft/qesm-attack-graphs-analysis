@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackGraph uuid="00000000-0000-0000-0000-000000000001" name="Advise-SCADA-Attack-Graph">
+  <vertices>
+    <!-- Accesses (A1..A8) -->
+    <access uuid="00000000-0000-0000-0000-0000000000a1" name="A1">
+      <detectionTime type="exponential" rate="0.02"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a2" name="A2">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a3" name="A3">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a4" name="A4">
+      <detectionTime type="exponential" rate="0.02"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a5" name="A5">
+      <detectionTime type="exponential" rate="0.04"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a6" name="A6">
+      <detectionTime type="exponential" rate="0.06"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a7" name="A7">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000000a8" name="A8">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+
+    <!-- Skills (S1..S3) -->
+    <skill uuid="00000000-0000-0000-0000-0000000000c1" name="S1"/>
+    <skill uuid="00000000-0000-0000-0000-0000000000c2" name="S2"/>
+    <skill uuid="00000000-0000-0000-0000-0000000000c3" name="S3"/>
+
+    <!-- Knowledge (K1..K4) -->
+    <knowledge uuid="00000000-0000-0000-0000-0000000000d1" name="K1"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000000d2" name="K2"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000000d3" name="K3"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000000d4" name="K4"/>
+
+    <!-- Goals (G1..G5) -->
+    <goal uuid="00000000-0000-0000-0000-0000000000e1" name="G1" value="10.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e2" name="G2" value="10.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e3" name="G3" value="8.0">
+      <detectionTime type="exponential" rate="0.05"/>
+    </goal>
+    <goal uuid="00000000-0000-0000-0000-0000000000e4" name="G4" value="7.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e5" name="G5" value="5.0"/>
+  </vertices>
+
+  <steps>
+    <!-- t0: User Workstation Local Login (A1, K1 -> A5) -->
+    <step uuid="00000000-0000-0000-0000-000000000100" name="t0_UserWorkstationLocalLogin"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000d1"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a5"/>
+    </step>
+
+    <!-- t1: User Workstation VPN Login (A4, K2 -> A5) -->
+    <step uuid="00000000-0000-0000-0000-000000000101" name="t1_UserWorkstationVpnLogin"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000000d2"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a5"/>
+    </step>
+
+    <!-- t2: VPN Hack (A4, S1 -> A5) -->
+    <step uuid="00000000-0000-0000-0000-000000000102" name="t2_VpnHack"
+          successProbability="0.6" failureProbability="0.3" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.5"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000000c1"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a5"/>
+    </step>
+
+    <!-- t3: Hack User Workstation (A4, S2 -> A5) -->
+    <step uuid="00000000-0000-0000-0000-000000000103" name="t3_HackUserWorkstation"
+          successProbability="0.6" failureProbability="0.3" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.5"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000000c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a5"/>
+    </step>
+
+    <!-- t4: Hack Data Historian (A4, S2 -> A7) -->
+    <step uuid="00000000-0000-0000-0000-000000000104" name="t4_HackDataHistorian"
+          successProbability="0.6" failureProbability="0.3" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.5"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000000c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a7"/>
+    </step>
+
+    <!-- t5: Hack Application Server (A4, S2 -> A8) -->
+    <step uuid="00000000-0000-0000-0000-000000000105" name="t5_HackApplicationServer"
+          successProbability="0.6" failureProbability="0.3" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.5"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000000c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a8"/>
+    </step>
+
+    <!-- t6: Obtain HMI Physical Access (A1 -> A2) -->
+    <step uuid="00000000-0000-0000-0000-000000000106" name="t6_ObtainHmiPhysicalAccess"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a1"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a2"/>
+    </step>
+
+    <!-- t7: Change PLC Instructions from HMI (A3 -> G1) -->
+    <step uuid="00000000-0000-0000-0000-000000000107" name="t7_ChangePlcInstructionsFromHmi"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e1"/>
+    </step>
+
+    <!-- t8: Hack Control Server from HMI (A3, S3 -> G3) -->
+    <step uuid="00000000-0000-0000-0000-000000000108" name="t8_HackControlServerFromHmi"
+          successProbability="0.7" failureProbability="0.2" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.8"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a3"/>
+      <requires ref="00000000-0000-0000-0000-0000000000c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e3"/>
+    </step>
+
+    <!-- t9: HMI Login (A2, K3 -> A3) -->
+    <step uuid="00000000-0000-0000-0000-000000000109" name="t9_HmiLogin"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a2"/>
+      <requires ref="00000000-0000-0000-0000-0000000000d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a3"/>
+    </step>
+
+    <!-- t10: Admin Workstation Local Login (A1, K4 -> A6) -->
+    <step uuid="00000000-0000-0000-0000-000000000110" name="t10_AdminWorkstationLocalLogin"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000d4"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a6"/>
+    </step>
+
+    <!-- t11: Escalate Network Privilege (A5 -> A6) -->
+    <step uuid="00000000-0000-0000-0000-000000000111" name="t11_EscalateNetworkPrivilege"
+          successProbability="0.7" failureProbability="0.2" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.8"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a5"/>
+      <produces ref="00000000-0000-0000-0000-0000000000a6"/>
+    </step>
+
+    <!-- t12: Hack Control Server from Admin (A6, S3 -> G3) -->
+    <step uuid="00000000-0000-0000-0000-000000000112" name="t12_HackControlServerFromAdmin"
+          successProbability="0.7" failureProbability="0.2" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="0.8"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000000c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e3"/>
+    </step>
+
+    <!-- t13: Corrupt Data Historian (A6, A7 -> G4) -->
+    <step uuid="00000000-0000-0000-0000-000000000113" name="t13_CorruptDataHistorian"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a7"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e4"/>
+    </step>
+
+    <!-- t14: Access Data Historian (A5, A6, A7, A8 -> G5) -->
+    <step uuid="00000000-0000-0000-0000-000000000114" name="t14_AccessDataHistorian"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a5"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a7"/>
+      <requires ref="00000000-0000-0000-0000-0000000000a8"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e5"/>
+    </step>
+
+    <!-- t15: Change PLC Instructions from Control Server (G3 -> G1) -->
+    <step uuid="00000000-0000-0000-0000-000000000115" name="t15_ChangePlcInstructionsFromControlServer"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000e3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e1"/>
+    </step>
+
+    <!-- t16: Forward Unauthorized PLC Code (G3 -> G2) -->
+    <step uuid="00000000-0000-0000-0000-000000000116" name="t16_ForwardUnauthorizedPlcCode"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000e3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e2"/>
+    </step>
+
+    <!-- t17: Report False Data Upstream (G3 -> G4) -->
+    <step uuid="00000000-0000-0000-0000-000000000117" name="t17_ReportFalseDataUpstream"
+          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000000e3"/>
+      <produces ref="00000000-0000-0000-0000-0000000000e4"/>
+    </step>
+  </steps>
+</attackGraph>
