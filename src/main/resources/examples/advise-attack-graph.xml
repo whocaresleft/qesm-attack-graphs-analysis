@@ -39,21 +39,21 @@
     <knowledge uuid="00000000-0000-0000-0000-0000000000d4" name="K4"/>
 
     <!-- Goals (G1..G5) -->
-    <goal uuid="00000000-0000-0000-0000-0000000000e1" name="G1" value="10.0"/>
-    <goal uuid="00000000-0000-0000-0000-0000000000e2" name="G2" value="10.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e1" name="G1" value="15.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e2" name="G2" value="12.0"/>
     <goal uuid="00000000-0000-0000-0000-0000000000e3" name="G3" value="8.0">
       <detectionTime type="exponential" rate="0.05"/>
     </goal>
-    <goal uuid="00000000-0000-0000-0000-0000000000e4" name="G4" value="7.0"/>
-    <goal uuid="00000000-0000-0000-0000-0000000000e5" name="G5" value="5.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e4" name="G4" value="10.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000000e5" name="G5" value="30.0"/>
   </vertices>
 
   <steps>
     <!-- t0: User Workstation Local Login (A1, K1 -> A5) -->
     <step uuid="00000000-0000-0000-0000-000000000100" name="t0_UserWorkstationLocalLogin"
-          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
-      <duration type="exponential" rate="1.0"/>
-      <detectionTime type="exponential" rate="0.05"/>
+          successProbability="0.85" failureProbability="0.05" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="3.0"/>
+      <detectionTime type="exponential" rate="0.30"/>
       <requires ref="00000000-0000-0000-0000-0000000000a1"/>
       <requires ref="00000000-0000-0000-0000-0000000000d1"/>
       <produces ref="00000000-0000-0000-0000-0000000000a5"/>
@@ -111,9 +111,9 @@
 
     <!-- t6: Obtain HMI Physical Access (A1 -> A2) -->
     <step uuid="00000000-0000-0000-0000-000000000106" name="t6_ObtainHmiPhysicalAccess"
-          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
-      <duration type="exponential" rate="1.0"/>
-      <detectionTime type="exponential" rate="0.05"/>
+          successProbability="0.88" failureProbability="0.10" failureDetectedProbability="0.02">
+      <duration type="exponential" rate="0.8"/>
+      <detectionTime type="exponential" rate="0.01"/>
       <requires ref="00000000-0000-0000-0000-0000000000a1"/>
       <produces ref="00000000-0000-0000-0000-0000000000a2"/>
     </step>
@@ -149,9 +149,9 @@
 
     <!-- t10: Admin Workstation Local Login (A1, K4 -> A6) -->
     <step uuid="00000000-0000-0000-0000-000000000110" name="t10_AdminWorkstationLocalLogin"
-          successProbability="0.8" failureProbability="0.1" failureDetectedProbability="0.1">
-      <duration type="exponential" rate="1.0"/>
-      <detectionTime type="exponential" rate="0.05"/>
+          successProbability="0.60" failureProbability="0.10" failureDetectedProbability="0.30">
+      <duration type="exponential" rate="0.6"/>
+      <detectionTime type="exponential" rate="0.40"/>
       <requires ref="00000000-0000-0000-0000-0000000000a1"/>
       <requires ref="00000000-0000-0000-0000-0000000000d4"/>
       <produces ref="00000000-0000-0000-0000-0000000000a6"/>

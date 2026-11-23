@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000001"
-                name="Advise-SCADA-Random-Scenario"
+                name="Advise SCADA - Random"
                 strategy="random"
                 goalsRequired="ANY"
                 timeBound="30.0">
