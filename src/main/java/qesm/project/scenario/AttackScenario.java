@@ -54,6 +54,7 @@ public class AttackScenario {
 	static AttackScenario create(UUID uuid, String name, AttackGraph graph, Map<UUID, Vertex> initialMarking, Map<UUID, Goal> targets, GoalCombination goalsRequired, AttackStrategy strategy, double timeBound, FailCondition failCondition) {
 		return new AttackScenario(uuid, name, graph, initialMarking, targets, goalsRequired, strategy, timeBound, failCondition);
 	}
+	
 	@Override
 	public String toString() {
 		return "AttackScenario [uuid=" + uuid + ", name=" + name + ", goalsRequired=" + goalsRequired + ", timeBound="

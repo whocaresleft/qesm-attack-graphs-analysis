@@ -50,7 +50,7 @@ public class PetriNetViewerTest {
 	private FrameFixture window;
 
 	@BeforeEach
-	public void setup() {
+	void setup() {
 		accessA1 = Access.create(uuid("a1"), "A1", Exponential.fromRate(0.05));
 		Access accessA2 = Access.create(uuid("a2"), "A2", NoneDistribution.get());
 		Skill skillS1 = Skill.create(uuid("c1"), "S1");
@@ -126,14 +126,14 @@ public class PetriNetViewerTest {
 	}
 
 	@AfterEach
-	public void tearDown() {
+	void tearDown() {
 		if (window != null) {
 			window.cleanUp();
 		}
 	}
 
 	@Test
-	public void testInitialViewShowsCollapsedStepsAndSelectsFirstEnabledStep() {
+	void testInitialViewShowsCollapsedStepsAndSelectsFirstEnabledStep() {
 		window.label("subNetTitleLabel").requireText(Pattern.compile("^Step Sub-Net: ST1\\b.*"));
 		assertThat(window.textBox("detailsArea").text()).contains("STEP SUB-NET: ST1");
 		window.button("expandStepButton").requireEnabled();
@@ -147,7 +147,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testInitialViewWhenNoStepIsEnabledFallsBackToFirstStep() {
+	void testInitialViewWhenNoStepIsEnabledFallsBackToFirstStep() {
 		AttackScenario scenario = AttackScenarioBuilder.create()
 			.withUuid(uuid("03"))
 			.withName("noInitialTokensScenario")
@@ -166,7 +166,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testInitialViewWhenGraphHasNoStepsShowsOverviewAndDisablesExpandButton() {
+	void testInitialViewWhenGraphHasNoStepsShowsOverviewAndDisablesExpandButton() {
 		AttackGraph steplessGraph = AttackGraphBuilder.create()
 			.withUuid(uuid("04"))
 			.withName("stepless")
@@ -196,7 +196,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testClickStepInMainGraphRendersStepSubNetworkAndDetails() {
+	void testClickStepInMainGraphRendersStepSubNetworkAndDetails() {
 		clickMainGraphCellByName("ST2", 1);
 
 		window.label("subNetTitleLabel").requireText(Pattern.compile("^Step Sub-Net: ST2\\b.*"));
@@ -207,7 +207,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testClickVertexInMainGraphRendersVertexContextAndDetails() {
+	void testClickVertexInMainGraphRendersVertexContextAndDetails() {
 		clickMainGraphCellByName("A1", 1);
 
 		window.label("subNetTitleLabel").requireText("Vertex Context: A1");
@@ -218,7 +218,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testClickPlaceAndTransitionInSubNetworkUpdatesDetailsArea() {
+	void testClickPlaceAndTransitionInSubNetworkUpdatesDetailsArea() {
 		clickGraphCellByName("subNetGraphComponent", "A1", 1);
 		assertThat(window.textBox("detailsArea").text()).contains("PLACE: A1", "Attack graph vertex place");
 
@@ -227,7 +227,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testClickEmptyBackgroundInMainGraphClearsStepSelectionAndShowsOverview() {
+	void testClickEmptyBackgroundInMainGraphClearsStepSelectionAndShowsOverview() {
 		mxGraphComponent graphComponent = findGraphComponent("mainGraphComponent");
 		Point[] emptyHolder = new Point[1];
 		GuiActionRunner.execute(() -> {
@@ -253,7 +253,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testDoubleClickStepInMainGraphExpandsAndCollapsesStepInline() {
+	void testDoubleClickStepInMainGraphExpandsAndCollapsesStepInline() {
 		clickMainGraphCellByName("ST1", 2);
 
 		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(17);
@@ -266,7 +266,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testExpandCollapseStepButtonTogglesSelectedStep() {
+	void testExpandCollapseStepButtonTogglesSelectedStep() {
 		window.button("expandStepButton").click();
 
 		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(17);
@@ -279,7 +279,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testExpandAllStepsAndCollapseAllStepsButtons() {
+	void testExpandAllStepsAndCollapseAllStepsButtons() {
 		window.button("expandAllButton").click();
 
 		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(21);
@@ -292,7 +292,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testShowAttackerIdleAndShowVertexDetectionsCheckBoxes() {
+	void testShowAttackerIdleAndShowVertexDetectionsCheckBoxes() {
 		window.checkBox("showAttackerIdleCheckBox").check();
 		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(9);
 		assertThat(getGraphEdgeCount("mainGraphComponent")).isEqualTo(9);
@@ -309,7 +309,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testVerticalAndHorizontalLayoutButtonsUpdateStatusBar() {
+	void testVerticalAndHorizontalLayoutButtonsUpdateStatusBar() {
 		window.button("verticalLayoutButton").click();
 		assertThat(window.label("statusBar").text()).contains("Layout: Vertical (Top -> Bottom)");
 
@@ -318,7 +318,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testNetOverviewButtonDisablesExpandStepButtonAndShowsOverviewDetails() {
+	void testNetOverviewButtonDisablesExpandStepButtonAndShowsOverviewDetails() {
 		window.button("netOverviewButton").click();
 
 		window.button("expandStepButton").requireDisabled();
@@ -330,7 +330,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testZoomAndFitButtonsExecuteAndKeepPositiveScale() {
+	void testZoomAndFitButtonsExecuteAndKeepPositiveScale() {
 		window.button("zoomInButton").click();
 		window.button("zoomOutButton").click();
 		window.button("resetZoomButton").click();
@@ -346,7 +346,7 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	public void testConstructorWhenScenarioPetriNetIsNullThrowsNullPointerException() {
+	void testConstructorWhenScenarioPetriNetIsNullThrowsNullPointerException() {
 		assertThatExceptionOfType(NullPointerException.class)
 			.isThrownBy(() -> new PetriNetViewer(null));
 	}

@@ -14,12 +14,16 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.swing.BorderFactory;
@@ -27,6 +31,7 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -53,12 +58,22 @@ import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 
 import qesm.project.common.Exponential;
+import qesm.project.common.GoalCombination;
+import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Access;
+import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
 import qesm.project.petrinet.AttackScenarioPetriNet;
 import qesm.project.petrinet.AttackScenarioPetriNetMapper;
 import qesm.project.petrinet.PetriNetViewer;
 import qesm.project.scenario.AttackScenario;
+import qesm.project.scenario.AttackScenarioBuilder;
+import qesm.project.scenario.failcondition.FailCondition;
+import qesm.project.scenario.strategy.AttackStrategy;
+import qesm.project.scenario.strategy.Cautious;
+import qesm.project.scenario.strategy.Greedy;
+import qesm.project.scenario.strategy.LowHangingFruit;
+import qesm.project.scenario.strategy.Random;
 
 /**
  * Swing dashboard for loading {@link AttackScenario} XML files from a directory, comparing
@@ -68,6 +83,29 @@ import qesm.project.scenario.AttackScenario;
 @SuppressWarnings("serial")
 public class ScenarioComparisonViewer extends JPanel {
 
+	private record AttackScenarioSignature(
+	        GoalCombination goalsRequired,
+	        double timeBound,
+	        Object graphIdentity,
+	        FailCondition failCondition,
+	        Set<Goal> targets,
+	        Set<Vertex> initialMarking
+	) {
+	    static AttackScenarioSignature from(AttackScenario s) {
+	        AttackGraph g = s.getGraph();
+	        Object graphKey = (g != null && g.getUuid() != null) ? g.getUuid() : g;
+
+	        return new AttackScenarioSignature(
+	                s.getGoalsRequired(),
+	                s.getTimeBound(),
+	                graphKey,
+	                s.getFailCondition(),
+	                s.getTargets() != null ? new HashSet<>(s.getTargets()) : Set.of(),
+	                s.getInitialMarking() != null ? new HashSet<>(s.getInitialMarking()) : Set.of()
+	        );
+	    }
+	}
+	
 	private static final String[] TABLE_COLUMNS = {
 		"Scenario",
 		"Graph",
@@ -97,6 +135,12 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final JTextField folderPathField = new JTextField(26);
 	private final JTextField timeBoundField = new JTextField(6);
 	private final JTextField timeStepField = new JTextField(5);
+	
+	private final JCheckBox randomStrategyBox = new JCheckBox("Random");
+	private final JCheckBox greedyStrategyBox = new JCheckBox("Greedy");
+	private final JCheckBox cautiousStrategyBox = new JCheckBox("Cautious");
+	private final JCheckBox lowHangingFruitStrategyBox = new JCheckBox("Low Hanging Fruit");
+	
 	private final JButton openPetriNetButton = new JButton("Open Petri Net Viewer");
 	private final JLabel statusBar = new JLabel();
 
@@ -251,6 +295,14 @@ public class ScenarioComparisonViewer extends JPanel {
 		paramsRow.add(new JLabel("Time Step (dt):"));
 		paramsRow.add(this.timeStepField);
 
+		JPanel checkboxes = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+		checkboxes.add(this.randomStrategyBox);
+		checkboxes.add(this.greedyStrategyBox);
+		checkboxes.add(this.cautiousStrategyBox);
+		checkboxes.add(this.lowHangingFruitStrategyBox);
+		paramsRow.add(new JLabel("Additional Strategies:"));
+		paramsRow.add(checkboxes);
+		
 		JButton runButton = new JButton("Run Comparison Analysis");
 		runButton.setName("runAnalysisButton");
 		runButton.addActionListener(_ -> runSelectedAnalysis());
@@ -463,11 +515,55 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private void runSelectedAnalysis() {
 		List<AttackScenario> selected = this.scenarioList.getSelectedValuesList();
+		
+		Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> existingStrategiesByScenario = new HashMap<>();
+		for (AttackScenario scenario : selected) {
+			existingStrategiesByScenario.computeIfAbsent(AttackScenarioSignature.from(scenario), _ -> new HashSet<>()).add(scenario.getStrategy().getClass());
+		}
+		
+		
 		if (selected.isEmpty()) {
 			this.statusBar.setText("Select at least one scenario to analyze.");
 			return;
 		}
 
+		List<AttackScenario> variants = new ArrayList<>();
+		
+		// Create variants
+		for (AttackScenario scenario : selected) {
+			AttackStrategy currentStrategy = scenario.getStrategy();
+			AttackScenarioSignature currentSignature = AttackScenarioSignature.from(scenario);
+			
+			if (this.randomStrategyBox.isSelected()) {
+				if (!(currentStrategy instanceof Random) && !(existingStrategiesByScenario.get(currentSignature).contains(Random.class))) {
+					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new Random()).build());
+					existingStrategiesByScenario.get(currentSignature).add(Random.class);
+				}
+			}
+			if (this.greedyStrategyBox.isSelected()) {
+				if (!(currentStrategy instanceof Greedy) && !(existingStrategiesByScenario.get(currentSignature).contains(Greedy.class))) {
+					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new Greedy()).build());
+					existingStrategiesByScenario.get(currentSignature).add(Greedy.class);
+				}
+			}
+			if (this.cautiousStrategyBox.isSelected()) {
+				if (!(currentStrategy instanceof Cautious) && !(existingStrategiesByScenario.get(currentSignature).contains(Cautious.class))) {
+					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new Cautious()).build());
+					existingStrategiesByScenario.get(currentSignature).add(Cautious.class);
+				}
+			}
+			if (this.lowHangingFruitStrategyBox.isSelected()) {
+				if (!(currentStrategy instanceof LowHangingFruit) && !(existingStrategiesByScenario.get(currentSignature).contains(LowHangingFruit.class))) {
+					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new LowHangingFruit()).build());
+					existingStrategiesByScenario.get(currentSignature).add(LowHangingFruit.class);
+				}
+			}
+		}
+		
+		List<AttackScenario> analysisList = new ArrayList<>();
+		analysisList.addAll(selected);
+		analysisList.addAll(variants);
+		
 		double timeBound;
 		double timeStep;
 		try {
@@ -484,7 +580,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 
 		try {
-			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(selected, timeBound, timeStep);
+			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(analysisList, timeBound, timeStep);
 			displayResults(results, timeBound, timeStep);
 		} catch (RuntimeException ex) {
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());

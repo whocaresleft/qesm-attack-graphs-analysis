@@ -31,18 +31,20 @@ public final class Main {
 	 */
 	public static void main(String[] args) {
 		Path scenariosDir = resolveDirectory(args);
-		List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(scenariosDir);
+		
+		if (Arrays.asList(args).contains("--no-gui")) {
+			List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(scenariosDir);
 
-		double timeBound = scenarios.isEmpty() ? 30.0 : scenarios.get(0).getTimeBound();
-		double timeStep = AttackScenarioAnalyzer.DEFAULT_TIME_STEP;
+			double timeBound = scenarios.isEmpty() ? 30.0 : scenarios.get(0).getTimeBound();
+			double timeStep = AttackScenarioAnalyzer.DEFAULT_TIME_STEP;
 
-		List<ScenarioAnalysisResult> results = scenarios.isEmpty()
-			? List.of()
-			: List.of(AttackScenarioAnalyzer.get().analyze(scenarios.get(0), timeBound, timeStep));
+			List<ScenarioAnalysisResult> results = scenarios.isEmpty()
+				? List.of()
+				: List.of(AttackScenarioAnalyzer.get().analyze(scenarios.get(0), timeBound, timeStep));
 
-		printComparisonSummary(scenariosDir, results, timeBound, timeStep);
-
-		if (!Arrays.asList(args).contains("--no-gui")) {
+			printComparisonSummary(scenariosDir, results, timeBound, timeStep);
+		}
+		else {
 			ScenarioComparisonViewer.show(scenariosDir);
 		}
 	}

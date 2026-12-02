@@ -71,7 +71,7 @@ public class AttackScenarioPetriNetMapperTest {
 	private AttackScenarioPetriNetMapper mapper;
 
 	@BeforeEach
-	public void setup() {
+	void setup() {
 		mapper = AttackScenarioPetriNetMapper.get();
 
 		accessA1 = Access.create(uuid("a1"), "A1", Exponential.fromRate(0.05));
@@ -122,7 +122,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapVerticesToPlacesAndInitialMarking() {
+	void testMapVerticesToPlacesAndInitialMarking() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 		Marking initialMarking = petriNet.getInitialMarking();
 
@@ -139,7 +139,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testGetInitialMarkingReturnsDefensiveCopy() {
+	void testGetInitialMarkingReturnsDefensiveCopy() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 		Marking copy = petriNet.getInitialMarking();
 		copy.setTokens(petriNet.getAttackerIdle(), 0);
@@ -148,7 +148,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapCreatesDetectionSubnetOnlyForVerticesWithDetectionTime() {
+	void testMapCreatesDetectionSubnetOnlyForVerticesWithDetectionTime() {
 		PetriNet net = mapScenario(new Random(), AnyDetection.get()).getNet();
 
 		assertThatIterable(net.getTransitionNames())
@@ -161,7 +161,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapStepToCompleteSubnet() {
+	void testMapStepToCompleteSubnet() {
 		PetriNet net = mapScenario(new Random(), AnyDetection.get()).getNet();
 
 		assertThatIterable(net.getPlaceNames())
@@ -176,7 +176,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapStepWhenDetectionIsNoneAndFailureProbabilitiesAreZero() {
+	void testMapStepWhenDetectionIsNoneAndFailureProbabilitiesAreZero() {
 		PetriNet net = mapScenario(new Random(), AnyDetection.get()).getNet();
 
 		assertThatIterable(net.getTransitionNames())
@@ -187,7 +187,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenVertexNamesAreDuplicateOrContainSpacesOrStartWithDigits() {
+	void testMapWhenVertexNamesAreDuplicateOrContainSpacesOrStartWithDigits() {
 		Skill duplicateSkill = Skill.create(uuid("c2"), "S1");
 		Knowledge spacedKnowledge = Knowledge.create(uuid("d2"), "my knowledge-1");
 		Knowledge digitKnowledge = Knowledge.create(uuid("d3"), "1st Secret");
@@ -211,7 +211,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testAttackerExecutesOneStepAtATimeUsingAttackerIdlePlace() {
+	void testAttackerExecutesOneStepAtATimeUsingAttackerIdlePlace() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 		PetriNet net = petriNet.getNet();
 		Marking marking = petriNet.getInitialMarking();
@@ -227,7 +227,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testStepStartIsDisabledWhenAllItsOutcomesAreAlreadyMarked() {
+	void testStepStartIsDisabledWhenAllItsOutcomesAreAlreadyMarked() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 		PetriNet net = petriNet.getNet();
 		Marking marking = petriNet.getInitialMarking();
@@ -240,7 +240,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testStepStartDoesNotConsumeRequirementPlaces() {
+	void testStepStartDoesNotConsumeRequirementPlaces() {
 		PetriNet net = mapScenario(new Random(), AnyDetection.get()).getNet();
 		Transition startTransition = net.getTransition("ST1_start");
 
@@ -253,7 +253,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testStopConditionWhenFailConditionIsAnyDetection() {
+	void testStopConditionWhenFailConditionIsAnyDetection() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 
 		assertThat(petriNet.getGoalCondition()).isEqualTo("G1>0");
@@ -264,7 +264,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testStopConditionWhenFailConditionIsNeverFail() {
+	void testStopConditionWhenFailConditionIsNeverFail() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), NeverFail.get());
 
 		assertThat(petriNet.getFailCondition()).isEmpty();
@@ -272,7 +272,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testStopConditionWhenAnyDetectionHasNoDetectionPlaces() {
+	void testStopConditionWhenAnyDetectionHasNoDetectionPlaces() {
 		Step stepWithoutDetection = StepBuilder.create()
 			.withUuid(uuid("55"))
 			.withName("Silent")
@@ -310,7 +310,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testGoalConditionWhenGoalsRequiredIsAll() {
+	void testGoalConditionWhenGoalsRequiredIsAll() {
 		AttackScenario scenario = AttackScenarioBuilder.create()
 			.withUuid(uuid("06"))
 			.withName("allGoals")
@@ -330,7 +330,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testOutcomesNeverExceedOneTokenDuringTransientAnalysis() {
+	void testOutcomesNeverExceedOneTokenDuringTransientAnalysis() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), NeverFail.get());
 		Pair<Map<Marking, Integer>, double[][]> result = runTransientAnalysis(petriNet, MarkingCondition.NONE);
 
@@ -343,7 +343,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testTransientAnalysisWithStopConditionComputesGoalAndDetectionProbabilities() {
+	void testTransientAnalysisWithStopConditionComputesGoalAndDetectionProbabilities() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 		Pair<Map<Marking, Integer>, double[][]> result = runTransientAnalysis(petriNet, petriNet.getStopMarkingCondition());
 
@@ -356,7 +356,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapStepWhenSuccessProbabilityIsZeroOmitsSuccessTransition() {
+	void testMapStepWhenSuccessProbabilityIsZeroOmitsSuccessTransition() {
 		Step failingStep = StepBuilder.create()
 			.withUuid(uuid("56"))
 			.withName("ST_zero")
@@ -384,7 +384,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapStepWithNoOutcomesOmitsEnablingFunctionAndPostUpdater() {
+	void testMapStepWithNoOutcomesOmitsEnablingFunctionAndPostUpdater() {
 		Step noOutcomeStep = StepBuilder.create()
 			.withUuid(uuid("57"))
 			.withName("ST_empty")
@@ -413,7 +413,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenNamesAreBlankOrCollideWithSameUuidSuffix() {
+	void testMapWhenNamesAreBlankOrCollideWithSameUuidSuffix() {
 		Skill blankSkill = Skill.create(UUID.fromString("00000000-0000-0000-0000-0000000000c1"), "   ");
 		Skill dup1 = Skill.create(UUID.fromString("00000001-0000-0000-0000-0000000000c2"), "Dup");
 		Skill dup2 = Skill.create(UUID.fromString("00000002-0000-0000-0000-0000000000c2"), "Dup");
@@ -436,7 +436,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testAttackScenarioPetriNetAccessorsAndToString() {
+	void testAttackScenarioPetriNetAccessorsAndToString() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 
 		assertThat(petriNet.getVertexPlaces())
@@ -452,35 +452,35 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenStrategyIsRandomAssignsEqualWeights() {
+	void testMapWhenStrategyIsRandomAssignsEqualWeights() {
 		PetriNet net = mapScenario(new Random(), NeverFail.get()).getNet();
 
 		assertThat(immediateWeight(net, "ST1_start")).isEqualTo(immediateWeight(net, "ST2_start"));
 	}
 
 	@Test
-	public void testMapWhenStrategyIsGreedyAssignsHigherWeightToHigherValueGoal() {
+	void testMapWhenStrategyIsGreedyAssignsHigherWeightToHigherValueGoal() {
 		PetriNet net = mapScenario(new Greedy(), NeverFail.get()).getNet();
 
 		assertThat(immediateWeight(net, "ST1_start")).isGreaterThan(immediateWeight(net, "ST2_start"));
 	}
 
 	@Test
-	public void testMapWhenStrategyIsCautiousAssignsHigherWeightToSaferStep() {
+	void testMapWhenStrategyIsCautiousAssignsHigherWeightToSaferStep() {
 		PetriNet net = mapScenario(new Cautious(), NeverFail.get()).getNet();
 
 		assertThat(immediateWeight(net, "ST2_start")).isGreaterThan(immediateWeight(net, "ST1_start"));
 	}
 
 	@Test
-	public void testMapWhenStrategyIsLowHangingFruitAssignsHigherWeightToFasterAndMoreLikelyStep() {
+	void testMapWhenStrategyIsLowHangingFruitAssignsHigherWeightToFasterAndMoreLikelyStep() {
 		PetriNet net = mapScenario(new LowHangingFruit(), NeverFail.get()).getNet();
 
 		assertThat(immediateWeight(net, "ST2_start")).isGreaterThan(immediateWeight(net, "ST1_start"));
 	}
 
 	@Test
-	public void testMapWhenCustomPriorityStrategyIsUsedAppliesPriorityToStartTransitions() {
+	void testMapWhenCustomPriorityStrategyIsUsedAppliesPriorityToStartTransitions() {
 		AttackStrategy priorityStrategy = new AttackStrategy() {
 			@Override
 			public int priorityOf(Step step, AttackScenario scenario) {
@@ -495,7 +495,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenStrategyIsGreedyComputesTransitiveGoalValueAndDeadEndWeight() {
+	void testMapWhenStrategyIsGreedyComputesTransitiveGoalValueAndDeadEndWeight() {
 		Step hop1 = StepBuilder.create()
 			.withUuid(uuid("61"))
 			.withName("hop1")
@@ -544,7 +544,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testLowHangingFruitClampsToMinWeightWhenSuccessIsZeroOrDurationIsInfinite() {
+	void testLowHangingFruitClampsToMinWeightWhenSuccessIsZeroOrDurationIsInfinite() {
 		LowHangingFruit strategy = new LowHangingFruit();
 		AttackScenario scenario = createScenario(graph, GoalCombination.ANY, strategy, NeverFail.get());
 		Step zeroSuccessStep = StepBuilder.create()
@@ -566,7 +566,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testCautiousClampsToMinWeightWhenDetectionRiskIsOneAndHandlesNonExponentialDuration() {
+	void testCautiousClampsToMinWeightWhenDetectionRiskIsOneAndHandlesNonExponentialDuration() {
 		Cautious strategy = new Cautious();
 		AttackScenario scenario = createScenario(graph, GoalCombination.ANY, strategy, NeverFail.get());
 		Step alwaysDetectedStep = StepBuilder.create()
@@ -589,7 +589,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenStrategyReturnsNonPositiveOrNonFiniteWeightThrowsException() {
+	void testMapWhenStrategyReturnsNonPositiveOrNonFiniteWeightThrowsException() {
 		for (double invalidWeight : new double[] { 0.0, -0.5, Double.NaN, Double.POSITIVE_INFINITY }) {
 			AttackStrategy invalidStrategy = new AttackStrategy() {
 				@Override
@@ -613,7 +613,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenStepDurationIsNotExponentialThrowsException() {
+	void testMapWhenStepDurationIsNotExponentialThrowsException() {
 		Step stepWithNoDuration = StepBuilder.create()
 			.withUuid(uuid("53"))
 			.withName("ST3")
@@ -639,7 +639,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapWhenFailConditionIsUnsupportedThrowsException() {
+	void testMapWhenFailConditionIsUnsupportedThrowsException() {
 		FailCondition unsupportedFailCondition = new FailCondition() {};
 		AttackScenario scenario = createScenario(graph, GoalCombination.ANY, new Random(), unsupportedFailCondition);
 
@@ -649,7 +649,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapFromXmlMinimalScenario() {
+	void testMapFromXmlMinimalScenario() {
 		AttackScenario scenario = loadXmlScenario("sampleGraph.xml", "01-valid-minimal.xml");
 
 		AttackScenarioPetriNet petriNet = mapper.map(scenario);
@@ -665,7 +665,7 @@ public class AttackScenarioPetriNetMapperTest {
 	}
 
 	@Test
-	public void testMapFromXmlFullScenario() {
+	void testMapFromXmlFullScenario() {
 		AttackScenario scenario = loadXmlScenario("sampleGraph.xml", "02-valid-full.xml");
 
 		AttackScenarioPetriNet petriNet = mapper.map(scenario);

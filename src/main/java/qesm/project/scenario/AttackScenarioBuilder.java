@@ -43,6 +43,25 @@ public class AttackScenarioBuilder {
 		return new AttackScenarioBuilder();
 	}
 	
+	public static AttackScenarioBuilder clone(AttackScenario original) {
+		AttackScenarioBuilder builder = create()
+			.withUuid(UUID.randomUUID())
+			.withName(original.getName())
+			.withGoalCombination(original.getGoalsRequired())
+			.withTimeBound(original.getTimeBound())
+			.withGraph(original.getGraph())
+			.withStrategy(original.getStrategy())
+			.withFailCondition(original.getFailCondition());
+		
+		Collection<Goal> targets = original.getTargets();
+		Collection<Vertex> requirements = original.getInitialMarking();
+		
+		requirements.forEach(builder::addVertexToInitialMarking);
+		targets.forEach(builder::addTarget);
+		
+		return builder;
+	}
+	
 	public AttackScenarioBuilder withUuid(UUID uuid) {
 		this.uuid = uuid;
 		return this;
