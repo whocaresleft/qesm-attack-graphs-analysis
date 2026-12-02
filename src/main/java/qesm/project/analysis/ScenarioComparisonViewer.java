@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,7 +32,6 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -56,6 +56,7 @@ import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.renderer.xy.XYItemRenderer;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
+import org.jspecify.annotations.NonNull;
 
 import qesm.project.common.Exponential;
 import qesm.project.common.GoalCombination;
@@ -70,10 +71,6 @@ import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.AttackScenarioBuilder;
 import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.strategy.AttackStrategy;
-import qesm.project.scenario.strategy.Cautious;
-import qesm.project.scenario.strategy.Greedy;
-import qesm.project.scenario.strategy.LowHangingFruit;
-import qesm.project.scenario.strategy.Random;
 
 /**
  * Swing dashboard for loading {@link AttackScenario} XML files from a directory, comparing
@@ -130,16 +127,15 @@ public class ScenarioComparisonViewer extends JPanel {
 	private Path currentDirectory;
 	private final DefaultListModel<AttackScenario> scenarioListModel = new DefaultListModel<>();
 	private final JList<AttackScenario> scenarioList;
+	
+	private final DefaultListModel<Class<? extends AttackStrategy>> strategyListModel = new DefaultListModel<>();
+	private final JList<Class<? extends AttackStrategy>> strategyList;
+	
 	private final Map<UUID, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
 
 	private final JTextField folderPathField = new JTextField(26);
 	private final JTextField timeBoundField = new JTextField(6);
 	private final JTextField timeStepField = new JTextField(5);
-	
-	private final JCheckBox randomStrategyBox = new JCheckBox("Random");
-	private final JCheckBox greedyStrategyBox = new JCheckBox("Greedy");
-	private final JCheckBox cautiousStrategyBox = new JCheckBox("Cautious");
-	private final JCheckBox lowHangingFruitStrategyBox = new JCheckBox("Low Hanging Fruit");
 	
 	private final JButton openPetriNetButton = new JButton("Open Petri Net Viewer");
 	private final JLabel statusBar = new JLabel();
@@ -216,6 +212,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.statusBar.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
 
 		this.scenarioList = createScenarioList();
+		this.strategyList = createStrategyList();
 		this.comparisonTableModel = createComparisonTableModel();
 		this.comparisonTable = createComparisonTable(this.comparisonTableModel);
 
@@ -226,6 +223,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		add(this.statusBar, BorderLayout.SOUTH);
 
 		setScenarios(initialScenarios);
+		setStrategies(loadStrategies());
 	}
 
 	/**
@@ -248,6 +246,13 @@ public class ScenarioComparisonViewer extends JPanel {
 		});
 	}
 
+	private static List<Class<? extends AttackStrategy>> loadStrategies() {
+		ServiceLoader<@NonNull AttackStrategy> loader = ServiceLoader.load(AttackStrategy.class);
+		List<Class<? extends AttackStrategy>> list = new ArrayList<>();
+		loader.forEach(s -> list.add(s.getClass()));
+		return list;
+	}
+	
 	private JList<AttackScenario> createScenarioList() {
 		JList<AttackScenario> list = new JList<>(this.scenarioListModel);
 		list.setName("scenarioList");
@@ -257,6 +262,25 @@ public class ScenarioComparisonViewer extends JPanel {
 		return list;
 	}
 
+	private JList<Class<? extends AttackStrategy>> createStrategyList() {
+		JList<Class<? extends AttackStrategy>> list = new JList<>(this.strategyListModel);
+		list.setName("strategyList");
+		list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+		list.setCellRenderer((lst, value, _, isSelected, _) -> {
+		    JLabel label = new JLabel(value.getSimpleName());
+		    label.setOpaque(true);
+		    if (isSelected) {
+		        label.setBackground(lst.getSelectionBackground());
+		        label.setForeground(lst.getSelectionForeground());
+		    } else {
+		        label.setBackground(lst.getBackground());
+		        label.setForeground(lst.getForeground());
+		    }
+		    return label;
+		});
+		return list;
+	}
+	
 	private static DefaultTableModel createComparisonTableModel() {
 		return new DefaultTableModel(TABLE_COLUMNS, 0) {
 			@Override
@@ -294,14 +318,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		paramsRow.add(this.timeBoundField);
 		paramsRow.add(new JLabel("Time Step (dt):"));
 		paramsRow.add(this.timeStepField);
-
-		JPanel checkboxes = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-		checkboxes.add(this.randomStrategyBox);
-		checkboxes.add(this.greedyStrategyBox);
-		checkboxes.add(this.cautiousStrategyBox);
-		checkboxes.add(this.lowHangingFruitStrategyBox);
-		paramsRow.add(new JLabel("Additional Strategies:"));
-		paramsRow.add(checkboxes);
 		
 		JButton runButton = new JButton("Run Comparison Analysis");
 		runButton.setName("runAnalysisButton");
@@ -323,32 +339,66 @@ public class ScenarioComparisonViewer extends JPanel {
 	}
 
 	private JPanel createSidebar() {
-		JPanel sidebar = new JPanel(new BorderLayout(4, 6));
-		sidebar.setPreferredSize(new Dimension(340, 700));
-		sidebar.setBorder(BorderFactory.createTitledBorder("Scenarios (Multi-Select)"));
+		JPanel sidebar = new JPanel();
+		sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+		sidebar.setPreferredSize(new Dimension(350, 700));
+		
+		JPanel scenarioSidebar = new JPanel(new BorderLayout(4, 6));
+		scenarioSidebar.setPreferredSize(new Dimension(340, 330));
+		scenarioSidebar.setBorder(BorderFactory.createTitledBorder("Scenarios (Multi-Select)"));
 
-		JScrollPane listScroll = new JScrollPane(this.scenarioList);
-		sidebar.add(listScroll, BorderLayout.CENTER);
+		JScrollPane scenariolistScroll = new JScrollPane(this.scenarioList);
+		scenarioSidebar.add(scenariolistScroll, BorderLayout.CENTER);
 
-		JPanel buttonBar = new JPanel(new GridBagLayout());
-		GridBagConstraints gbc = new GridBagConstraints();
-		gbc.insets = new Insets(2, 2, 2, 2);
-		gbc.fill = GridBagConstraints.HORIZONTAL;
-		gbc.weightx = 1.0;
+		JPanel scenarioButtonBar = new JPanel(new GridBagLayout());
+		GridBagConstraints sgbc = new GridBagConstraints();
+		sgbc.insets = new Insets(2, 2, 2, 2);
+		sgbc.fill = GridBagConstraints.HORIZONTAL;
+		sgbc.weightx = 1.0;
 
-		JButton selectAllButton = new JButton("Select All");
-		selectAllButton.setName("selectAllButton");
-		selectAllButton.addActionListener(_ -> selectAllScenarios());
-		gbc.gridx = 0;
-		buttonBar.add(selectAllButton, gbc);
+		JButton scenarioSelectAllButton = new JButton("Select All");
+		scenarioSelectAllButton.setName("selectAllButton");
+		scenarioSelectAllButton.addActionListener(_ -> selectAllScenarios());
+		sgbc.gridx = 0;
+		scenarioButtonBar.add(scenarioSelectAllButton, sgbc);
 
-		JButton clearButton = new JButton("Clear Selection");
-		clearButton.setName("clearSelectionButton");
-		clearButton.addActionListener(_ -> clearScenarioSelection());
-		gbc.gridx = 1;
-		buttonBar.add(clearButton, gbc);
+		JButton scenarioClearButton = new JButton("Clear Selection");
+		scenarioClearButton.setName("clearSelectionButton");
+		scenarioClearButton.addActionListener(_ -> clearScenarioSelection());
+		sgbc.gridx = 1;
+		scenarioButtonBar.add(scenarioClearButton, sgbc);
+		scenarioSidebar.add(scenarioButtonBar, BorderLayout.SOUTH);
+		
+		
+		JPanel strategySidebar = new JPanel(new BorderLayout(4, 6));
+		strategySidebar.setPreferredSize(new Dimension(340, 330));
+		strategySidebar.setBorder(BorderFactory.createTitledBorder("Strategies (Multi-Select)"));
 
-		sidebar.add(buttonBar, BorderLayout.SOUTH);
+		JScrollPane strategyListScroll = new JScrollPane(this.strategyList);
+		strategySidebar.add(strategyListScroll, BorderLayout.CENTER);
+
+		JPanel strategyButtonBar = new JPanel(new GridBagLayout());
+		GridBagConstraints agbc = new GridBagConstraints();
+		agbc.insets = new Insets(2, 2, 2, 2);
+		agbc.fill = GridBagConstraints.HORIZONTAL;
+		agbc.weightx = 1.0;
+
+		JButton strategySelectAllButton = new JButton("Select All");
+		strategySelectAllButton.setName("selectAllButton");
+		strategySelectAllButton.addActionListener(_ -> selectAllStrategies());
+		agbc.gridx = 0;
+		strategyButtonBar.add(strategySelectAllButton, agbc);
+
+		JButton strategyClearButton = new JButton("Clear Selection");
+		strategyClearButton.setName("clearSelectionButton");
+		strategyClearButton.addActionListener(_ -> clearStrategySelection());
+		agbc.gridx = 1;
+		strategyButtonBar.add(strategyClearButton, agbc);
+		strategySidebar.add(strategyButtonBar, BorderLayout.SOUTH);
+		
+		
+		sidebar.add(scenarioSidebar);
+		sidebar.add(strategySidebar);
 		return sidebar;
 	}
 
@@ -465,6 +515,14 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 	}
 
+	private void setStrategies(List<Class<? extends AttackStrategy>> strategies) {
+		this.strategyListModel.clear();
+		this.cachedPetriNets.clear();
+		for (Class<? extends AttackStrategy> strategy : strategies) {
+			this.strategyListModel.addElement(strategy);
+		}
+	}
+	
 	private void browseFolder() {
 		JFileChooser chooser = new JFileChooser();
 		chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -504,9 +562,20 @@ public class ScenarioComparisonViewer extends JPanel {
 		updateSelectionDependentButtons();
 	}
 
+	private void selectAllStrategies() {
+		int count = this.strategyListModel.getSize();
+		if (count > 0) {
+			this.strategyList.setSelectionInterval(0, count - 1);
+		}
+	}
+	
 	private void clearScenarioSelection() {
 		this.scenarioList.clearSelection();
 		updateSelectionDependentButtons();
+	}
+	
+	private void clearStrategySelection() {
+		this.strategyList.clearSelection();
 	}
 
 	private void updateSelectionDependentButtons() {
@@ -515,18 +584,17 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private void runSelectedAnalysis() {
 		List<AttackScenario> selected = this.scenarioList.getSelectedValuesList();
-		
-		Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> existingStrategiesByScenario = new HashMap<>();
-		for (AttackScenario scenario : selected) {
-			existingStrategiesByScenario.computeIfAbsent(AttackScenarioSignature.from(scenario), _ -> new HashSet<>()).add(scenario.getStrategy().getClass());
-		}
-		
-		
+	
 		if (selected.isEmpty()) {
 			this.statusBar.setText("Select at least one scenario to analyze.");
 			return;
 		}
 
+		Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> existingStrategiesByScenario = new HashMap<>();
+		for (AttackScenario scenario : selected) {
+			existingStrategiesByScenario.computeIfAbsent(AttackScenarioSignature.from(scenario), _ -> new HashSet<>()).add(scenario.getStrategy().getClass());
+		}
+		
 		List<AttackScenario> variants = new ArrayList<>();
 		
 		// Create variants
@@ -534,28 +602,13 @@ public class ScenarioComparisonViewer extends JPanel {
 			AttackStrategy currentStrategy = scenario.getStrategy();
 			AttackScenarioSignature currentSignature = AttackScenarioSignature.from(scenario);
 			
-			if (this.randomStrategyBox.isSelected()) {
-				if (!(currentStrategy instanceof Random) && !(existingStrategiesByScenario.get(currentSignature).contains(Random.class))) {
-					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new Random()).build());
-					existingStrategiesByScenario.get(currentSignature).add(Random.class);
-				}
-			}
-			if (this.greedyStrategyBox.isSelected()) {
-				if (!(currentStrategy instanceof Greedy) && !(existingStrategiesByScenario.get(currentSignature).contains(Greedy.class))) {
-					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new Greedy()).build());
-					existingStrategiesByScenario.get(currentSignature).add(Greedy.class);
-				}
-			}
-			if (this.cautiousStrategyBox.isSelected()) {
-				if (!(currentStrategy instanceof Cautious) && !(existingStrategiesByScenario.get(currentSignature).contains(Cautious.class))) {
-					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new Cautious()).build());
-					existingStrategiesByScenario.get(currentSignature).add(Cautious.class);
-				}
-			}
-			if (this.lowHangingFruitStrategyBox.isSelected()) {
-				if (!(currentStrategy instanceof LowHangingFruit) && !(existingStrategiesByScenario.get(currentSignature).contains(LowHangingFruit.class))) {
-					variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(new LowHangingFruit()).build());
-					existingStrategiesByScenario.get(currentSignature).add(LowHangingFruit.class);
+			for (Class<? extends AttackStrategy> strategyClass : this.strategyList.getSelectedValuesList()) {
+				if (currentStrategy.getClass() !=  strategyClass && !(existingStrategiesByScenario.get(currentSignature).contains(strategyClass))) {
+					try {
+						AttackStrategy strategy = strategyClass.getDeclaredConstructor().newInstance();
+						variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(strategy).build());
+						existingStrategiesByScenario.getOrDefault(currentSignature, Set.of()).add(strategyClass);
+					} catch (Exception e) { /* nothing :) */ }
 				}
 			}
 		}
