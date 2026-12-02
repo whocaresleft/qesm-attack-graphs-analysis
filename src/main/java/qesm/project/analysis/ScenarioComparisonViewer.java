@@ -12,6 +12,8 @@ import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +34,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
+import javax.swing.DefaultListSelectionModel;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -103,6 +107,8 @@ public class ScenarioComparisonViewer extends JPanel {
 	    }
 	}
 	
+	private record PetriNetCacheKey(UUID scenarioUuid, Class<? extends AttackStrategy> strategyClass) {}
+
 	private static final String[] TABLE_COLUMNS = {
 		"Scenario",
 		"Graph",
@@ -127,11 +133,17 @@ public class ScenarioComparisonViewer extends JPanel {
 	private Path currentDirectory;
 	private final DefaultListModel<AttackScenario> scenarioListModel = new DefaultListModel<>();
 	private final JList<AttackScenario> scenarioList;
-	
+
 	private final DefaultListModel<Class<? extends AttackStrategy>> strategyListModel = new DefaultListModel<>();
 	private final JList<Class<? extends AttackStrategy>> strategyList;
-	
-	private final Map<UUID, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
+
+	private final Set<AttackScenario> previousSelectedScenarios = new LinkedHashSet<>();
+	private final Set<Class<? extends AttackStrategy>> previousSelectedStrategies = new LinkedHashSet<>();
+	private final Set<Class<? extends AttackStrategy>> manuallySelectedStrategies = new HashSet<>();
+	private boolean syncingStrategies = false;
+	private boolean showingSelectionWarning = false;
+
+	private final Map<PetriNetCacheKey, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
 
 	private final JTextField folderPathField = new JTextField(26);
 	private final JTextField timeBoundField = new JTextField(6);
@@ -222,8 +234,8 @@ public class ScenarioComparisonViewer extends JPanel {
 		add(createMainSplitPane(), BorderLayout.CENTER);
 		add(this.statusBar, BorderLayout.SOUTH);
 
-		setScenarios(initialScenarios);
 		setStrategies(loadStrategies());
+		setScenarios(initialScenarios);
 	}
 
 	/**
@@ -254,30 +266,47 @@ public class ScenarioComparisonViewer extends JPanel {
 	}
 	
 	private JList<AttackScenario> createScenarioList() {
-		JList<AttackScenario> list = new JList<>(this.scenarioListModel);
+		JList<AttackScenario> list = createToggleMultiSelectList(this.scenarioListModel);
 		list.setName("scenarioList");
-		list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+		list.setToolTipText("Click scenarios to toggle multi-selection");
 		list.setCellRenderer(new ScenarioListCellRenderer());
-		list.addListSelectionListener(_ -> updateSelectionDependentButtons());
+		list.addListSelectionListener(e -> {
+			if (!e.getValueIsAdjusting()) {
+				onScenarioSelectionChanged();
+			}
+		});
 		return list;
 	}
 
 	private JList<Class<? extends AttackStrategy>> createStrategyList() {
-		JList<Class<? extends AttackStrategy>> list = new JList<>(this.strategyListModel);
+		JList<Class<? extends AttackStrategy>> list = createToggleMultiSelectList(this.strategyListModel);
 		list.setName("strategyList");
-		list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-		list.setCellRenderer((lst, value, _, isSelected, _) -> {
-		    JLabel label = new JLabel(value.getSimpleName());
-		    label.setOpaque(true);
-		    if (isSelected) {
-		        label.setBackground(lst.getSelectionBackground());
-		        label.setForeground(lst.getSelectionForeground());
-		    } else {
-		        label.setBackground(lst.getBackground());
-		        label.setForeground(lst.getForeground());
-		    }
-		    return label;
+		list.setToolTipText("Click strategies to toggle multi-selection");
+		list.setCellRenderer(new StrategyListCellRenderer());
+		list.addListSelectionListener(e -> {
+			if (!e.getValueIsAdjusting()) {
+				onStrategySelectionChanged();
+			}
 		});
+		return list;
+	}
+
+	private static <T> JList<T> createToggleMultiSelectList(DefaultListModel<T> model) {
+		JList<T> list = new JList<>(model) {
+			@Override
+			public int locationToIndex(Point location) {
+				int index = super.locationToIndex(location);
+				if (index != -1) {
+					Rectangle bounds = getCellBounds(index, index);
+					if (bounds != null && !bounds.contains(location)) {
+						return -1;
+					}
+				}
+				return index;
+			}
+		};
+		list.setSelectionModel(new ToggleListSelectionModel());
+		list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 		return list;
 	}
 	
@@ -357,19 +386,18 @@ public class ScenarioComparisonViewer extends JPanel {
 		sgbc.weightx = 1.0;
 
 		JButton scenarioSelectAllButton = new JButton("Select All");
-		scenarioSelectAllButton.setName("selectAllButton");
+		scenarioSelectAllButton.setName("selectAllScenariosButton");
 		scenarioSelectAllButton.addActionListener(_ -> selectAllScenarios());
 		sgbc.gridx = 0;
 		scenarioButtonBar.add(scenarioSelectAllButton, sgbc);
 
 		JButton scenarioClearButton = new JButton("Clear Selection");
-		scenarioClearButton.setName("clearSelectionButton");
+		scenarioClearButton.setName("clearScenariosButton");
 		scenarioClearButton.addActionListener(_ -> clearScenarioSelection());
 		sgbc.gridx = 1;
 		scenarioButtonBar.add(scenarioClearButton, sgbc);
 		scenarioSidebar.add(scenarioButtonBar, BorderLayout.SOUTH);
-		
-		
+
 		JPanel strategySidebar = new JPanel(new BorderLayout(4, 6));
 		strategySidebar.setPreferredSize(new Dimension(340, 330));
 		strategySidebar.setBorder(BorderFactory.createTitledBorder("Strategies (Multi-Select)"));
@@ -384,13 +412,13 @@ public class ScenarioComparisonViewer extends JPanel {
 		agbc.weightx = 1.0;
 
 		JButton strategySelectAllButton = new JButton("Select All");
-		strategySelectAllButton.setName("selectAllButton");
+		strategySelectAllButton.setName("selectAllStrategiesButton");
 		strategySelectAllButton.addActionListener(_ -> selectAllStrategies());
 		agbc.gridx = 0;
 		strategyButtonBar.add(strategySelectAllButton, agbc);
 
 		JButton strategyClearButton = new JButton("Clear Selection");
-		strategyClearButton.setName("clearSelectionButton");
+		strategyClearButton.setName("clearStrategiesButton");
 		strategyClearButton.addActionListener(_ -> clearStrategySelection());
 		agbc.gridx = 1;
 		strategyButtonBar.add(strategyClearButton, agbc);
@@ -496,33 +524,60 @@ public class ScenarioComparisonViewer extends JPanel {
 	}
 
 	private void setScenarios(List<AttackScenario> scenarios) {
-		this.scenarioListModel.clear();
-		this.cachedPetriNets.clear();
-		for (AttackScenario scenario : scenarios) {
-			this.scenarioListModel.addElement(scenario);
+		this.syncingStrategies = true;
+		try {
+			this.scenarioList.clearSelection();
+			this.scenarioListModel.clear();
+			this.strategyList.clearSelection();
+			this.previousSelectedScenarios.clear();
+			this.previousSelectedStrategies.clear();
+			this.manuallySelectedStrategies.clear();
+			this.cachedPetriNets.clear();
+			for (AttackScenario scenario : scenarios) {
+				this.scenarioListModel.addElement(scenario);
+				ensureStrategyRegistered(scenario.getStrategy().getClass());
+			}
+		} finally {
+			this.syncingStrategies = false;
 		}
 
 		double initialTimeBound = scenarios.isEmpty() ? 30.0 : scenarios.get(0).getTimeBound();
 		this.timeBoundField.setText(Double.toString(initialTimeBound));
 
 		if (!scenarios.isEmpty()) {
-			this.scenarioList.setSelectedIndex(0);
-			updateSelectionDependentButtons();
+			this.scenarioList.addSelectionInterval(0, 0);
 			runSelectedAnalysis();
 		} else {
 			clearResults("No scenario XML files found in folder.");
-			updateSelectionDependentButtons();
+			updateSelectionState();
 		}
 	}
 
 	private void setStrategies(List<Class<? extends AttackStrategy>> strategies) {
-		this.strategyListModel.clear();
-		this.cachedPetriNets.clear();
-		for (Class<? extends AttackStrategy> strategy : strategies) {
-			this.strategyListModel.addElement(strategy);
+		this.syncingStrategies = true;
+		try {
+			this.strategyList.clearSelection();
+			this.strategyListModel.clear();
+			this.previousSelectedStrategies.clear();
+			this.manuallySelectedStrategies.clear();
+			this.cachedPetriNets.clear();
+			for (Class<? extends AttackStrategy> strategy : strategies) {
+				this.strategyListModel.addElement(strategy);
+			}
+		} finally {
+			this.syncingStrategies = false;
 		}
 	}
-	
+
+	private int ensureStrategyRegistered(Class<? extends AttackStrategy> strategyClass) {
+		int existingIndex = this.strategyListModel.indexOf(strategyClass);
+		if (existingIndex >= 0) {
+			return existingIndex;
+		}
+		this.strategyListModel.addElement(strategyClass);
+		return this.strategyListModel.getSize() - 1;
+	}
+
 	private void browseFolder() {
 		JFileChooser chooser = new JFileChooser();
 		chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -544,6 +599,7 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.folderPathField.setText(nextDir.toAbsolutePath().normalize().toString());
 			setScenarios(loaded);
 		} catch (RuntimeException ex) {
+			this.showingSelectionWarning = false;
 			this.statusBar.setText("Failed to load folder: " + ex.getMessage());
 			JOptionPane.showMessageDialog(
 				this,
@@ -557,90 +613,230 @@ public class ScenarioComparisonViewer extends JPanel {
 	private void selectAllScenarios() {
 		int count = this.scenarioListModel.getSize();
 		if (count > 0) {
-			this.scenarioList.setSelectionInterval(0, count - 1);
+			this.scenarioList.addSelectionInterval(0, count - 1);
+		} else {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("No scenarios available to select.");
 		}
-		updateSelectionDependentButtons();
 	}
 
 	private void selectAllStrategies() {
 		int count = this.strategyListModel.getSize();
 		if (count > 0) {
-			this.strategyList.setSelectionInterval(0, count - 1);
+			for (int i = 0; i < count; i++) {
+				this.manuallySelectedStrategies.add(this.strategyListModel.getElementAt(i));
+			}
+			this.strategyList.addSelectionInterval(0, count - 1);
+		} else {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("No strategies available to select.");
 		}
 	}
-	
+
 	private void clearScenarioSelection() {
 		this.scenarioList.clearSelection();
-		updateSelectionDependentButtons();
-	}
-	
-	private void clearStrategySelection() {
-		this.strategyList.clearSelection();
+		updateSelectionState();
 	}
 
-	private void updateSelectionDependentButtons() {
-		this.openPetriNetButton.setEnabled(!this.scenarioList.isSelectionEmpty());
+	private void clearStrategySelection() {
+		this.strategyList.clearSelection();
+		updateSelectionState();
+	}
+
+	private void onScenarioSelectionChanged() {
+		Set<AttackScenario> current = new LinkedHashSet<>(this.scenarioList.getSelectedValuesList());
+		Set<AttackScenario> added = new LinkedHashSet<>(current);
+		added.removeAll(this.previousSelectedScenarios);
+		Set<AttackScenario> removed = new LinkedHashSet<>(this.previousSelectedScenarios);
+		removed.removeAll(current);
+
+		this.previousSelectedScenarios.clear();
+		this.previousSelectedScenarios.addAll(current);
+
+		if (!added.isEmpty() || !removed.isEmpty()) {
+			this.syncingStrategies = true;
+			try {
+				for (AttackScenario scenario : added) {
+					int idx = ensureStrategyRegistered(scenario.getStrategy().getClass());
+					this.strategyList.addSelectionInterval(idx, idx);
+				}
+				for (AttackScenario scenario : removed) {
+					Class<? extends AttackStrategy> strategyClass = scenario.getStrategy().getClass();
+					boolean stillUsedBySelectedScenario = current.stream()
+						.anyMatch(other -> other.getStrategy().getClass().equals(strategyClass));
+					if (!stillUsedBySelectedScenario && !this.manuallySelectedStrategies.contains(strategyClass)) {
+						int idx = this.strategyListModel.indexOf(strategyClass);
+						if (idx >= 0) {
+							this.strategyList.removeSelectionInterval(idx, idx);
+						}
+					}
+				}
+				this.previousSelectedStrategies.clear();
+				this.previousSelectedStrategies.addAll(this.strategyList.getSelectedValuesList());
+			} finally {
+				this.syncingStrategies = false;
+			}
+		}
+
+		updateSelectionState();
+	}
+
+	private void onStrategySelectionChanged() {
+		if (this.syncingStrategies) {
+			return;
+		}
+		Set<Class<? extends AttackStrategy>> current = new LinkedHashSet<>(this.strategyList.getSelectedValuesList());
+		for (Class<? extends AttackStrategy> strategyClass : current) {
+			if (!this.previousSelectedStrategies.contains(strategyClass)) {
+				this.manuallySelectedStrategies.add(strategyClass);
+			}
+		}
+		for (Class<? extends AttackStrategy> strategyClass : this.previousSelectedStrategies) {
+			if (!current.contains(strategyClass)) {
+				this.manuallySelectedStrategies.remove(strategyClass);
+			}
+		}
+		this.previousSelectedStrategies.clear();
+		this.previousSelectedStrategies.addAll(current);
+
+		updateSelectionState();
+	}
+
+	private void updateSelectionState() {
+		boolean noScenariosLoaded = this.scenarioListModel.isEmpty();
+		boolean noScenarioSelected = this.scenarioList.isSelectionEmpty();
+		boolean noStrategySelected = this.strategyList.isSelectionEmpty();
+
+		this.openPetriNetButton.setEnabled(!noScenariosLoaded && !noScenarioSelected && !noStrategySelected);
+
+		if (noScenariosLoaded) {
+			return;
+		}
+		if (noScenarioSelected && noStrategySelected) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("No scenario or strategy selected. Select at least one scenario and one strategy to analyze.");
+		} else if (noScenarioSelected) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("No scenario selected. Select at least one scenario to analyze.");
+		} else if (noStrategySelected) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("No strategy selected. Select at least one strategy to analyze.");
+		} else if (this.showingSelectionWarning) {
+			this.showingSelectionWarning = false;
+			int scenarioCount = this.scenarioList.getSelectedIndices().length;
+			int strategyCount = this.strategyList.getSelectedIndices().length;
+			this.statusBar.setText(
+				"Ready: " + scenarioCount + " scenario(s) and " + strategyCount
+					+ " strategy(ies) selected. Click 'Run Comparison Analysis' to compute."
+			);
+		}
 	}
 
 	private void runSelectedAnalysis() {
-		List<AttackScenario> selected = this.scenarioList.getSelectedValuesList();
-	
-		if (selected.isEmpty()) {
-			this.statusBar.setText("Select at least one scenario to analyze.");
+		if (this.scenarioListModel.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("No scenarios available to analyze.");
 			return;
 		}
 
-		Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> existingStrategiesByScenario = new HashMap<>();
-		for (AttackScenario scenario : selected) {
-			existingStrategiesByScenario.computeIfAbsent(AttackScenarioSignature.from(scenario), _ -> new HashSet<>()).add(scenario.getStrategy().getClass());
+		List<AttackScenario> selectedScenarios = this.scenarioList.getSelectedValuesList();
+		List<Class<? extends AttackStrategy>> selectedStrategies = this.strategyList.getSelectedValuesList();
+
+		if (selectedScenarios.isEmpty() && selectedStrategies.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select at least one scenario and at least one strategy to analyze.");
+			return;
 		}
-		
-		List<AttackScenario> variants = new ArrayList<>();
-		
-		// Create variants
-		for (AttackScenario scenario : selected) {
-			AttackStrategy currentStrategy = scenario.getStrategy();
-			AttackScenarioSignature currentSignature = AttackScenarioSignature.from(scenario);
-			
-			for (Class<? extends AttackStrategy> strategyClass : this.strategyList.getSelectedValuesList()) {
-				if (currentStrategy.getClass() !=  strategyClass && !(existingStrategiesByScenario.get(currentSignature).contains(strategyClass))) {
-					try {
-						AttackStrategy strategy = strategyClass.getDeclaredConstructor().newInstance();
-						variants.add(AttackScenarioBuilder.clone(scenario).withStrategy(strategy).build());
-						existingStrategiesByScenario.getOrDefault(currentSignature, Set.of()).add(strategyClass);
-					} catch (Exception e) { /* nothing :) */ }
-				}
-			}
+		if (selectedScenarios.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select at least one scenario to analyze.");
+			return;
 		}
-		
-		List<AttackScenario> analysisList = new ArrayList<>();
-		analysisList.addAll(selected);
-		analysisList.addAll(variants);
-		
+		if (selectedStrategies.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select at least one strategy to analyze.");
+			return;
+		}
+
 		double timeBound;
 		double timeStep;
 		try {
 			timeBound = Double.parseDouble(this.timeBoundField.getText().trim());
 			timeStep = Double.parseDouble(this.timeStepField.getText().trim());
 		} catch (NumberFormatException ex) {
+			this.showingSelectionWarning = false;
 			this.statusBar.setText("Invalid numeric timeBound or timeStep.");
 			return;
 		}
 
 		if (!Double.isFinite(timeBound) || timeBound <= 0.0 || !Double.isFinite(timeStep) || timeStep <= 0.0 || timeStep > timeBound) {
+			this.showingSelectionWarning = false;
 			this.statusBar.setText("Invalid parameters: require 0 < timeStep <= timeBound.");
+			return;
+		}
+
+		List<AttackScenario> analysisList;
+		List<PetriNetCacheKey> cacheKeys;
+		try {
+			Set<Class<? extends AttackStrategy>> selectedStrategySet = new LinkedHashSet<>(selectedStrategies);
+			Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> seenBySignature = new HashMap<>();
+			analysisList = new ArrayList<>();
+			cacheKeys = new ArrayList<>();
+
+			// Pass 1: keep selected scenarios whose own strategy is among the selected strategies
+			for (AttackScenario scenario : selectedScenarios) {
+				Class<? extends AttackStrategy> ownStrategyClass = scenario.getStrategy().getClass();
+				if (selectedStrategySet.contains(ownStrategyClass)) {
+					AttackScenarioSignature signature = AttackScenarioSignature.from(scenario);
+					if (seenBySignature.computeIfAbsent(signature, _ -> new HashSet<>()).add(ownStrategyClass)) {
+						analysisList.add(scenario);
+						cacheKeys.add(new PetriNetCacheKey(scenario.getUuid(), ownStrategyClass));
+					}
+				}
+			}
+
+			// Pass 2: create deduplicated variants for remaining (scenario signature, strategy) pairs
+			for (AttackScenario scenario : selectedScenarios) {
+				AttackScenarioSignature signature = AttackScenarioSignature.from(scenario);
+				Set<Class<? extends AttackStrategy>> seenStrategies = seenBySignature.computeIfAbsent(signature, _ -> new HashSet<>());
+				for (Class<? extends AttackStrategy> strategyClass : selectedStrategySet) {
+					if (seenStrategies.add(strategyClass)) {
+						AttackStrategy strategy = instantiateStrategy(strategyClass);
+						AttackScenario variant = AttackScenarioBuilder.clone(scenario).withStrategy(strategy).build();
+						analysisList.add(variant);
+						cacheKeys.add(new PetriNetCacheKey(scenario.getUuid(), strategyClass));
+					}
+				}
+			}
+		} catch (RuntimeException ex) {
+			this.showingSelectionWarning = false;
+			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 			return;
 		}
 
 		try {
 			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(analysisList, timeBound, timeStep);
-			displayResults(results, timeBound, timeStep);
+			displayResults(results, cacheKeys, timeBound, timeStep);
 		} catch (RuntimeException ex) {
+			this.showingSelectionWarning = false;
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 		}
 	}
 
-	private void displayResults(List<ScenarioAnalysisResult> results, double timeBound, double timeStep) {
+	private static AttackStrategy instantiateStrategy(Class<? extends AttackStrategy> strategyClass) {
+		try {
+			return strategyClass.getDeclaredConstructor().newInstance();
+		} catch (ReflectiveOperationException ex) {
+			throw new IllegalStateException("Could not instantiate strategy " + strategyClass.getSimpleName(), ex);
+		}
+	}
+
+	private void displayResults(
+		List<ScenarioAnalysisResult> results,
+		List<PetriNetCacheKey> cacheKeys,
+		double timeBound,
+		double timeStep
+	) {
 		this.comparisonTableModel.setRowCount(0);
 		this.goalSeriesDataset.removeAllSeries();
 		this.detectedSeriesDataset.removeAllSeries();
@@ -648,10 +844,11 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.expectedValueSeriesDataset.removeAllSeries();
 		this.detectionBreakdownDataset.removeAllSeries();
 
+		Set<String> usedSeriesKeys = new HashSet<>();
 		for (int idx = 0; idx < results.size(); idx++) {
 			ScenarioAnalysisResult result = results.get(idx);
 			AttackScenario scenario = result.getScenario();
-			this.cachedPetriNets.put(scenario.getUuid(), result.getPetriNet());
+			this.cachedPetriNets.put(cacheKeys.get(idx), result.getPetriNet());
 
 			this.comparisonTableModel.addRow(new Object[] {
 				scenario.getName(),
@@ -665,7 +862,8 @@ public class ScenarioComparisonViewer extends JPanel {
 				Integer.valueOf(result.getReachableMarkingsCount())
 			});
 
-			String seriesKey = scenario.getName() + " (" + result.getStrategyName() + ")";
+			String baseSeriesKey = scenario.getName() + " (" + result.getStrategyName() + ")";
+			String seriesKey = uniqueSeriesKey(baseSeriesKey, usedSeriesKeys);
 			addCurveSeries(this.goalSeriesDataset, seriesKey, result.getTimePoints(), result.getGoalProbabilityCurve());
 			addCurveSeries(this.detectedSeriesDataset, seriesKey, result.getTimePoints(), result.getDetectedProbabilityCurve());
 			addCurveSeries(this.inProgressSeriesDataset, seriesKey, result.getTimePoints(), result.getInProgressProbabilityCurve());
@@ -682,12 +880,24 @@ public class ScenarioComparisonViewer extends JPanel {
 		ScenarioAnalysisResult best = results.stream()
 			.max(Comparator.comparingDouble(result -> result.getFinalGoalProbability()))
 			.orElseThrow();
+		this.showingSelectionWarning = false;
 		this.statusBar.setText(
 			"Analyzed " + results.size() + " scenario(s) for t = 0.." + Double.toString(timeBound)
 				+ ", dt = " + Double.toString(timeStep)
 				+ "  |  Best P(Goal): " + best.getScenario().getName()
 				+ String.format(Locale.US, " (%.4f)", Double.valueOf(best.getFinalGoalProbability()))
 		);
+	}
+
+	private static String uniqueSeriesKey(String baseKey, Set<String> usedKeys) {
+		if (usedKeys.add(baseKey)) {
+			return baseKey;
+		}
+		int suffix = 2;
+		while (!usedKeys.add(baseKey + " #" + suffix)) {
+			suffix++;
+		}
+		return baseKey + " #" + suffix;
 	}
 
 	private void clearResults(String statusMessage) {
@@ -698,6 +908,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.expectedValueSeriesDataset.removeAllSeries();
 		this.detectionBreakdownDataset.removeAllSeries();
 		this.defenderAnalysisArea.setText(statusMessage);
+		this.showingSelectionWarning = true;
 		this.statusBar.setText(statusMessage);
 	}
 
@@ -797,16 +1008,48 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private void openSelectedPetriNetViewer() {
 		AttackScenario selected = this.scenarioList.getSelectedValue();
+		List<Class<? extends AttackStrategy>> selectedStrategies = this.strategyList.getSelectedValuesList();
+		if (selected == null && selectedStrategies.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select a scenario and a strategy first to view its Petri net.");
+			return;
+		}
 		if (selected == null) {
+			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select a scenario first to view its Petri net.");
 			return;
 		}
+		if (selectedStrategies.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select at least one strategy first to view its Petri net.");
+			return;
+		}
+
+		Class<? extends AttackStrategy> ownStrategyClass = selected.getStrategy().getClass();
+		Class<? extends AttackStrategy> targetStrategyClass = selectedStrategies.contains(ownStrategyClass)
+			? ownStrategyClass
+			: selectedStrategies.get(0);
+
+		AttackScenario targetScenario;
+		try {
+			targetScenario = targetStrategyClass.equals(ownStrategyClass)
+				? selected
+				: AttackScenarioBuilder.clone(selected).withStrategy(instantiateStrategy(targetStrategyClass)).build();
+		} catch (RuntimeException ex) {
+			this.showingSelectionWarning = false;
+			this.statusBar.setText("Could not open Petri net viewer: " + ex.getMessage());
+			return;
+		}
+
+		PetriNetCacheKey cacheKey = new PetriNetCacheKey(selected.getUuid(), targetStrategyClass);
 		AttackScenarioPetriNet petriNet = this.cachedPetriNets.computeIfAbsent(
-			selected.getUuid(),
-			_ -> AttackScenarioPetriNetMapper.get().map(selected)
+			cacheKey,
+			_ -> AttackScenarioPetriNetMapper.get().map(targetScenario)
 		);
 		PetriNetViewer viewer = new PetriNetViewer(petriNet);
-		JFrame frame = new JFrame("Petri Net Viewer - " + selected.getName());
+		JFrame frame = new JFrame(
+			"Petri Net Viewer - " + targetScenario.getName() + " [" + targetStrategyClass.getSimpleName() + "]"
+		);
 		frame.setName("petriNetViewerFrame");
 		frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 		frame.setContentPane(viewer);
@@ -814,6 +1057,37 @@ public class ScenarioComparisonViewer extends JPanel {
 		frame.setLocationRelativeTo(this);
 		frame.setVisible(true);
 		EventQueue.invokeLater(viewer::resetZoom);
+	}
+
+	private static final class ToggleListSelectionModel extends DefaultListSelectionModel {
+		private boolean gestureStarted = false;
+
+		@Override
+		public void setSelectionInterval(int index0, int index1) {
+			if (index0 == index1) {
+				if (getValueIsAdjusting() && this.gestureStarted) {
+					return;
+				}
+				if (isSelectedIndex(index0)) {
+					super.removeSelectionInterval(index0, index0);
+				} else {
+					super.addSelectionInterval(index0, index0);
+				}
+				if (getValueIsAdjusting()) {
+					this.gestureStarted = true;
+				}
+			} else {
+				super.setSelectionInterval(index0, index1);
+			}
+		}
+
+		@Override
+		public void setValueIsAdjusting(boolean isAdjusting) {
+			if (!isAdjusting) {
+				this.gestureStarted = false;
+			}
+			super.setValueIsAdjusting(isAdjusting);
+		}
 	}
 
 	private static final class ScenarioListCellRenderer extends DefaultListCellRenderer {
@@ -832,6 +1106,23 @@ public class ScenarioComparisonViewer extends JPanel {
 						+ "  [" + scenario.getStrategy().getClass().getSimpleName() + "]"
 						+ "  (T=" + scenario.getTimeBound() + ")"
 				);
+			}
+			return this;
+		}
+	}
+
+	private static final class StrategyListCellRenderer extends DefaultListCellRenderer {
+		@Override
+		public Component getListCellRendererComponent(
+			JList<?> list,
+			Object value,
+			int index,
+			boolean isSelected,
+			boolean cellHasFocus
+		) {
+			super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+			if (value instanceof Class<?> strategyClass) {
+				setText(strategyClass.getSimpleName());
 			}
 			return this;
 		}
