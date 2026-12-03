@@ -1,13 +1,23 @@
 package qesm.project.petrinet;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -23,6 +33,7 @@ import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFrame;
@@ -47,14 +58,24 @@ import org.oristool.petrinet.Precondition;
 import org.oristool.petrinet.Transition;
 import org.oristool.petrinet.TransitionFeature;
 
+import com.mxgraph.canvas.mxGraphics2DCanvas;
 import com.mxgraph.layout.hierarchical.mxHierarchicalLayout;
 import com.mxgraph.model.mxCell;
+import com.mxgraph.shape.mxEllipseShape;
 import com.mxgraph.swing.mxGraphComponent;
 import com.mxgraph.swing.mxGraphOutline;
 import com.mxgraph.util.mxConstants;
 import com.mxgraph.util.mxRectangle;
+import com.mxgraph.util.mxUtils;
+import com.mxgraph.view.mxCellState;
 import com.mxgraph.view.mxGraph;
 import com.mxgraph.view.mxStylesheet;
+
+import qesm.project.graph.vertex.Access;
+import qesm.project.graph.vertex.Goal;
+import qesm.project.graph.vertex.Knowledge;
+import qesm.project.graph.vertex.Skill;
+import qesm.project.graph.vertex.Vertex;
 
 /**
  * Interactive Swing viewer for an {@link AttackScenarioPetriNet} backed by JGraphX.
@@ -72,20 +93,47 @@ public class PetriNetViewer extends JPanel {
 	private static final double MACRO_WIDTH = 148.0;
 	private static final double MACRO_HEIGHT = 40.0;
 
-	private static final String STYLE_PLACE = "place";
-	private static final String STYLE_MARKED_PLACE = "markedPlace";
-	private static final String STYLE_GOAL_PLACE = "goalPlace";
-	private static final String STYLE_DETECTION_PLACE = "detectionPlace";
-	private static final String STYLE_STEP_MACRO = "stepMacro";
-	private static final String STYLE_EXP_TRANSITION = "expTransition";
-	private static final String STYLE_IMM_TRANSITION = "immTransition";
-	private static final String STYLE_NORMAL_EDGE = "normalEdge";
-	private static final String STYLE_READ_EDGE = "readEdge";
-	private static final String STYLE_INHIBITOR_EDGE = "inhibitorEdge";
-	private static final String STYLE_UPDATER_EDGE = "updaterEdge";
+	static final String SHAPE_PETRI_PLACE = "petriPlace";
+	static final String STYLE_KEY_TOKENS = "tokens";
+
+	static final String STYLE_PLACE = "place";
+	static final String STYLE_ACCESS_PLACE = "accessPlace";
+	static final String STYLE_KNOWLEDGE_PLACE = "knowledgePlace";
+	static final String STYLE_SKILL_PLACE = "skillPlace";
+	static final String STYLE_GOAL_PLACE = "goalPlace";
+	static final String STYLE_DETECTION_PLACE = "detectionPlace";
+	static final String STYLE_STEP_MACRO = "stepMacro";
+	static final String STYLE_EXP_TRANSITION = "expTransition";
+	static final String STYLE_IMM_TRANSITION = "immTransition";
+	static final String STYLE_MACRO_EDGE = "macroEdge";
+	static final String STYLE_NORMAL_EDGE = "normalEdge";
+	static final String STYLE_READ_EDGE = "readEdge";
+	static final String STYLE_INHIBITOR_EDGE = "inhibitorEdge";
+	static final String STYLE_UPDATER_EDGE = "updaterEdge";
+
+	private static final String COLOR_INTERNAL_FILL = "#FFFFFF";
+	private static final String COLOR_INTERNAL_STROKE = "#2E4057";
+	private static final String COLOR_ACCESS_FILL = "#DF9A9A";
+	private static final String COLOR_ACCESS_STROKE = "#8E3B3B";
+	private static final String COLOR_KNOWLEDGE_FILL = "#C9F5C9";
+	private static final String COLOR_KNOWLEDGE_STROKE = "#2E7D32";
+	private static final String COLOR_SKILL_FILL = "#C6DCF2";
+	private static final String COLOR_SKILL_STROKE = "#2B5B84";
+	private static final String COLOR_GOAL_FILL = "#FFC266";
+	private static final String COLOR_GOAL_STROKE = "#B36B00";
+	private static final String COLOR_DETECTION_FILL = "#E8DAEF";
+	private static final String COLOR_DETECTION_STROKE = "#6C3483";
+	private static final String COLOR_STEP_FILL = "#FDF9B4";
+	private static final String COLOR_STEP_STROKE = "#5A5522";
+	private static final String COLOR_MACRO_ARROW = "#2C3E50";
+
+	static {
+		mxGraphics2DCanvas.putShape(SHAPE_PETRI_PLACE, new PetriPlaceShape());
+	}
 
 	private final AttackScenarioPetriNet scenarioPetriNet;
 	private final Set<Place> vertexPlaceSet;
+	private final Map<Place, Vertex> vertexByPlace;
 	private final Set<Place> detectionPlaceSet;
 	private final Set<String> goalPlaceNames;
 
@@ -126,6 +174,7 @@ public class PetriNetViewer extends JPanel {
 		super(new BorderLayout(8, 8));
 		this.scenarioPetriNet = Objects.requireNonNull(scenarioPetriNet, "scenarioPetriNet must not be null");
 		this.vertexPlaceSet = new LinkedHashSet<>(scenarioPetriNet.getVertexPlaces().values());
+		this.vertexByPlace = mapVertexByPlace(scenarioPetriNet);
 		this.detectionPlaceSet = new LinkedHashSet<>(scenarioPetriNet.getDetectionPlaces());
 		this.goalPlaceNames = extractGoalPlaceNames(scenarioPetriNet.getGoalCondition(), this.vertexPlaceSet);
 
@@ -371,13 +420,15 @@ public class PetriNetViewer extends JPanel {
 	}
 
 	private static void registerStyles(mxStylesheet stylesheet) {
-		stylesheet.putCellStyle(STYLE_PLACE, placeStyle("#FFFFFF", "#2E4057", 1.5, 0));
-		stylesheet.putCellStyle(STYLE_MARKED_PLACE, placeStyle("#D5F5E3", "#1E8449", 2.5, mxConstants.FONT_BOLD));
-		stylesheet.putCellStyle(STYLE_GOAL_PLACE, placeStyle("#FCF3CF", "#B7950B", 2.2, mxConstants.FONT_BOLD));
-		stylesheet.putCellStyle(STYLE_DETECTION_PLACE, placeStyle("#FADBD8", "#C0392B", 1.8, 0));
+		stylesheet.putCellStyle(STYLE_PLACE, placeStyle(COLOR_INTERNAL_FILL, COLOR_INTERNAL_STROKE, 1.5, 0));
+		stylesheet.putCellStyle(STYLE_ACCESS_PLACE, placeStyle(COLOR_ACCESS_FILL, COLOR_ACCESS_STROKE, 1.8, 0));
+		stylesheet.putCellStyle(STYLE_KNOWLEDGE_PLACE, placeStyle(COLOR_KNOWLEDGE_FILL, COLOR_KNOWLEDGE_STROKE, 1.8, 0));
+		stylesheet.putCellStyle(STYLE_SKILL_PLACE, placeStyle(COLOR_SKILL_FILL, COLOR_SKILL_STROKE, 1.8, 0));
+		stylesheet.putCellStyle(STYLE_GOAL_PLACE, placeStyle(COLOR_GOAL_FILL, COLOR_GOAL_STROKE, 2.2, mxConstants.FONT_BOLD));
+		stylesheet.putCellStyle(STYLE_DETECTION_PLACE, placeStyle(COLOR_DETECTION_FILL, COLOR_DETECTION_STROKE, 1.8, 0));
 		stylesheet.putCellStyle(
 			STYLE_STEP_MACRO,
-			transitionStyle("#1B4F72", "#154360", "#FFFFFF", 2.0, mxConstants.FONT_BOLD, true)
+			transitionStyle(COLOR_STEP_FILL, COLOR_STEP_STROKE, "#1A1A1A", 1.8, mxConstants.FONT_BOLD, true)
 		);
 		stylesheet.putCellStyle(
 			STYLE_EXP_TRANSITION,
@@ -387,18 +438,19 @@ public class PetriNetViewer extends JPanel {
 			STYLE_IMM_TRANSITION,
 			transitionStyle("#2C3E50", "#17202A", "#FFFFFF", 1.5, 0, false)
 		);
-		stylesheet.putCellStyle(STYLE_NORMAL_EDGE, edgeStyle("#2C3E50", null, mxConstants.ARROW_CLASSIC, true, false));
+		stylesheet.putCellStyle(STYLE_MACRO_EDGE, edgeStyle(COLOR_MACRO_ARROW, null, mxConstants.ARROW_CLASSIC, true, false, 1.5));
+		stylesheet.putCellStyle(STYLE_NORMAL_EDGE, edgeStyle("#2C3E50", null, mxConstants.ARROW_CLASSIC, true, false, 1.3));
 		stylesheet.putCellStyle(
 			STYLE_READ_EDGE,
-			edgeStyle("#1F618D", mxConstants.ARROW_CLASSIC, mxConstants.ARROW_CLASSIC, true, false)
+			edgeStyle("#1F618D", mxConstants.ARROW_CLASSIC, mxConstants.ARROW_CLASSIC, true, false, 1.3)
 		);
-		stylesheet.putCellStyle(STYLE_INHIBITOR_EDGE, edgeStyle("#C0392B", null, mxConstants.ARROW_OVAL, false, false));
-		stylesheet.putCellStyle(STYLE_UPDATER_EDGE, edgeStyle("#8E44AD", null, mxConstants.ARROW_OPEN, true, true));
+		stylesheet.putCellStyle(STYLE_INHIBITOR_EDGE, edgeStyle("#C0392B", null, mxConstants.ARROW_OVAL, false, false, 1.3));
+		stylesheet.putCellStyle(STYLE_UPDATER_EDGE, edgeStyle("#8E44AD", null, mxConstants.ARROW_OPEN, true, true, 1.3));
 	}
 
 	private static Map<String, Object> placeStyle(String fill, String stroke, double strokeWidth, int fontStyle) {
 		Map<String, Object> style = new HashMap<>();
-		style.put(mxConstants.STYLE_SHAPE, mxConstants.SHAPE_ELLIPSE);
+		style.put(mxConstants.STYLE_SHAPE, SHAPE_PETRI_PLACE);
 		style.put(mxConstants.STYLE_PERIMETER, mxConstants.PERIMETER_ELLIPSE);
 		style.put(mxConstants.STYLE_FILLCOLOR, fill);
 		style.put(mxConstants.STYLE_STROKECOLOR, stroke);
@@ -441,11 +493,12 @@ public class PetriNetViewer extends JPanel {
 		String startArrow,
 		String endArrow,
 		boolean endFill,
-		boolean dashed
+		boolean dashed,
+		double strokeWidth
 	) {
 		Map<String, Object> style = new HashMap<>();
 		style.put(mxConstants.STYLE_STROKECOLOR, stroke);
-		style.put(mxConstants.STYLE_STROKEWIDTH, Double.valueOf(1.3));
+		style.put(mxConstants.STYLE_STROKEWIDTH, Double.valueOf(strokeWidth));
 		style.put(mxConstants.STYLE_ROUNDED, Boolean.TRUE);
 		style.put(mxConstants.STYLE_FONTCOLOR, stroke);
 		style.put(mxConstants.STYLE_FONTSIZE, Integer.valueOf(9));
@@ -550,19 +603,19 @@ public class PetriNetViewer extends JPanel {
 		if (showAttackerIdle) {
 			Object idleCell = placeCells.get(scenarioPetriNet.getAttackerIdle());
 			if (idleCell != null) {
-				mainGraph.insertEdge(parent, null, "", idleCell, macroCell, STYLE_READ_EDGE);
+				mainGraph.insertEdge(parent, null, "", idleCell, macroCell, STYLE_MACRO_EDGE);
 			}
 		}
 		for (Place req : step.requires()) {
 			Object reqCell = placeCells.get(req);
 			if (reqCell != null) {
-				mainGraph.insertEdge(parent, null, "", reqCell, macroCell, STYLE_READ_EDGE);
+				mainGraph.insertEdge(parent, null, "", reqCell, macroCell, STYLE_MACRO_EDGE);
 			}
 		}
 		for (Place prod : step.produces()) {
 			Object prodCell = placeCells.get(prod);
 			if (prodCell != null) {
-				mainGraph.insertEdge(parent, null, "=1", macroCell, prodCell, STYLE_UPDATER_EDGE);
+				mainGraph.insertEdge(parent, null, "", macroCell, prodCell, STYLE_MACRO_EDGE);
 			}
 		}
 	}
@@ -709,10 +762,10 @@ public class PetriNetViewer extends JPanel {
 				);
 				subStepByMacroCell.put(macroCell, step);
 				if (requiresVertex) {
-					subNetGraph.insertEdge(parent, null, "", centerCell, macroCell, STYLE_READ_EDGE);
+					subNetGraph.insertEdge(parent, null, "", centerCell, macroCell, STYLE_MACRO_EDGE);
 				}
 				if (producesVertex) {
-					subNetGraph.insertEdge(parent, null, "=1", macroCell, centerCell, STYLE_UPDATER_EDGE);
+					subNetGraph.insertEdge(parent, null, "", macroCell, centerCell, STYLE_MACRO_EDGE);
 				}
 			}
 		} finally {
@@ -733,50 +786,36 @@ public class PetriNetViewer extends JPanel {
 		Map<Object, Place> registry
 	) {
 		int tokens = scenarioPetriNet.getInitialMarking().getTokens(place);
-		boolean isGoal = goalPlaceNames.contains(place.getName());
-		String style = resolvePlaceStyle(place, tokens, isGoal);
-		String label = formatPlaceLabel(place.getName(), tokens, isGoal, showDetectionBadge);
+		String baseStyle = resolvePlaceStyle(place);
+		String style = tokens > 0 ? baseStyle + ";" + STYLE_KEY_TOKENS + "=" + tokens : baseStyle;
+		String label = formatPlaceLabel(place.getName(), showDetectionBadge);
 		Object cell = targetGraph.insertVertex(parent, null, label, 0, 0, PLACE_SIZE, PLACE_SIZE, style);
 		registry.put(cell, place);
 		return cell;
 	}
 
-	private String resolvePlaceStyle(Place place, int tokens, boolean isGoal) {
-		if (tokens > 0) {
-			return STYLE_MARKED_PLACE;
-		}
-		if (isGoal) {
-			return STYLE_GOAL_PLACE;
+	private String resolvePlaceStyle(Place place) {
+		Vertex vertex = vertexByPlace.get(place);
+		if (vertex != null) {
+			return switch (vertex) {
+				case Access _ -> STYLE_ACCESS_PLACE;
+				case Knowledge _ -> STYLE_KNOWLEDGE_PLACE;
+				case Skill _ -> STYLE_SKILL_PLACE;
+				case Goal _ -> STYLE_GOAL_PLACE;
+				default -> STYLE_PLACE;
+			};
 		}
 		if (detectionPlaceSet.contains(place)) {
 			return STYLE_DETECTION_PLACE;
 		}
+		if (goalPlaceNames.contains(place.getName())) {
+			return STYLE_GOAL_PLACE;
+		}
 		return STYLE_PLACE;
 	}
 
-	private static String formatPlaceLabel(
-		String name,
-		int tokens,
-		boolean isGoal,
-		boolean showDetectionBadge
-	) {
-		StringBuilder sb = new StringBuilder(name);
-		List<String> tags = new ArrayList<>();
-		if (tokens == 1) {
-			tags.add("●");
-		} else if (tokens > 1) {
-			tags.add("● x" + tokens);
-		}
-		if (isGoal) {
-			tags.add("Goal");
-		}
-		if (showDetectionBadge) {
-			tags.add("det");
-		}
-		if (!tags.isEmpty()) {
-			sb.append('\n').append(String.join(" ", tags));
-		}
-		return sb.toString();
+	private static String formatPlaceLabel(String name, boolean showDetectionBadge) {
+		return showDetectionBadge ? name + "\ndet" : name;
 	}
 
 	private Object insertTransitionVertex(
@@ -896,25 +935,47 @@ public class PetriNetViewer extends JPanel {
 		controls.add(expandStepButton);
 		controls.add(createCheckBox("showAttackerIdleCheckBox", "Show AttackerIdle", showAttackerIdle, selected -> setShowAttackerIdle(selected)));
 		controls.add(createCheckBox("showVertexDetectionsCheckBox", "Show Vertex Detections", showVertexDetections, selected -> setShowVertexDetections(selected)));
-		controls.add(createButton("zoomInButton", "Zoom In", mainComponent::zoomIn));
-		controls.add(createButton("zoomOutButton", "Zoom Out", mainComponent::zoomOut));
 		controls.add(createButton("resetZoomButton", "Reset Zoom", this::resetZoom));
 
-		JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-		legendRow.add(new JLabel(
-			"<html>"
-				+ "<span style='color:#1B4F72;'><b>[Step Box]</b></span>: Collapsed Step (click = view sub-net, double-click = expand inline) &nbsp;|&nbsp; "
-				+ "<span style='color:#1E8449;'>&#9679; Green</span>: Marked &nbsp;|&nbsp; "
-				+ "<span style='color:#B7950B;'>&#9679; Gold</span>: Goal &nbsp;|&nbsp; "
-				+ "<span style='color:#C0392B;'>&#9679; Red</span>: Detection &nbsp;|&nbsp; "
-				+ "<span style='color:#1F618D;'>&#8596; Blue</span>: Read &nbsp;|&nbsp; "
-				+ "<span style='color:#8E44AD;'>&#8674; Purple</span>: =1 Update"
-				+ "</html>"
+		JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.stepBox(COLOR_STEP_FILL, COLOR_STEP_STROKE),
+			"Attack Step (click: sub-net, double-click: expand)"
+		));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.circle(COLOR_ACCESS_FILL, COLOR_ACCESS_STROKE),
+			"Access"
+		));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.circle(COLOR_KNOWLEDGE_FILL, COLOR_KNOWLEDGE_STROKE),
+			"Knowledge"
+		));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.circle(COLOR_SKILL_FILL, COLOR_SKILL_STROKE),
+			"Skill"
+		));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.circle(COLOR_GOAL_FILL, COLOR_GOAL_STROKE),
+			"Goal"
+		));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.circle(COLOR_DETECTION_FILL, COLOR_DETECTION_STROKE),
+			"Detection"
+		));
+		legendRow.add(legendItem(
+			LegendSwatchIcon.tokenCircle(COLOR_INTERNAL_FILL, COLOR_INTERNAL_STROKE),
+			"Initial Marking (Token)"
 		));
 
 		container.add(controls);
 		container.add(legendRow);
 		return container;
+	}
+
+	private static JLabel legendItem(Icon icon, String text) {
+		JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
+		label.setIconTextGap(5);
+		return label;
 	}
 
 	private static JButton createButton(String name, String text, Runnable action) {
@@ -974,15 +1035,12 @@ public class PetriNetViewer extends JPanel {
 		outline.setBorder(BorderFactory.createTitledBorder("Main Graph Overview"));
 
 		JPanel bottomPanel = new JPanel(new BorderLayout(4, 4));
-		JPanel quickButtons = new JPanel(new GridLayout(1, 2, 4, 4));
-		quickButtons.add(createButton("netOverviewButton", "Net Overview", () -> {
-			selectedStep = null;
-			expandStepButton.setEnabled(false);
-			showOverviewDetails();
-		}));
-		quickButtons.add(createButton("fitMainGraphButton", "Fit Main Graph", () -> fitGraph(mainComponent)));
+		JPanel bottomButtons = new JPanel(new GridLayout(1, 3, 4, 4));
+		bottomButtons.add(createButton("zoomInButton", "Zoom In", mainComponent::zoomIn));
+		bottomButtons.add(createButton("zoomOutButton", "Zoom Out", mainComponent::zoomOut));
+		bottomButtons.add(createButton("fitMainGraphButton", "Fit", () -> fitGraph(mainComponent)));
 		bottomPanel.add(outline, BorderLayout.CENTER);
-		bottomPanel.add(quickButtons, BorderLayout.SOUTH);
+		bottomPanel.add(bottomButtons, BorderLayout.SOUTH);
 
 		panel.add(detailsScroll, BorderLayout.CENTER);
 		panel.add(bottomPanel, BorderLayout.SOUTH);
@@ -1172,7 +1230,7 @@ public class PetriNetViewer extends JPanel {
 		PetriNet net = scenarioPetriNet.getNet();
 		StringBuilder sb = new StringBuilder();
 		sb.append("High-Level Attack Petri Net\n");
-		sb.append("Click a blue Step box to inspect its sub-network on the top right.\n");
+		sb.append("Click a Step box to inspect its sub-network on the top right.\n");
 		sb.append("Double-click a Step box to expand/collapse it inline.\n\n");
 		sb.append("Steps (collapsed sub-nets): ").append(stepSubNets.size())
 			.append(" (expanded: ").append(expandedSteps.size()).append(")\n");
@@ -1317,11 +1375,21 @@ public class PetriNetViewer extends JPanel {
 		if (place.equals(scenarioPetriNet.getAttackerIdle())) {
 			return "AttackerIdle control place";
 		}
-		if (goalPlaceNames.contains(place.getName())) {
+		Vertex vertex = vertexByPlace.get(place);
+		if (vertex instanceof Goal || goalPlaceNames.contains(place.getName())) {
 			return "Attack graph GOAL vertex place";
 		}
 		if (detectionPlaceSet.contains(place)) {
 			return "Detection flag place";
+		}
+		if (vertex instanceof Access) {
+			return "Attack graph vertex place (Access)";
+		}
+		if (vertex instanceof Knowledge) {
+			return "Attack graph vertex place (Knowledge)";
+		}
+		if (vertex instanceof Skill) {
+			return "Attack graph vertex place (Skill)";
 		}
 		if (vertexPlaceSet.contains(place)) {
 			return "Attack graph vertex place";
@@ -1350,6 +1418,14 @@ public class PetriNetViewer extends JPanel {
 	}
 
 	// ---------------------------------------------------------------- small utilities
+
+	private static Map<Place, Vertex> mapVertexByPlace(AttackScenarioPetriNet scenarioPetriNet) {
+		Map<Place, Vertex> mapping = new LinkedHashMap<>();
+		for (Vertex vertex : scenarioPetriNet.getScenario().getGraph().getVertices()) {
+			scenarioPetriNet.getVertexPlace(vertex.getUuid()).ifPresent(place -> mapping.put(place, vertex));
+		}
+		return mapping;
+	}
 
 	private static Set<String> extractGoalPlaceNames(String goalCondition, Set<Place> vertexPlaces) {
 		Set<String> tokens = new LinkedHashSet<>(Arrays.asList(goalCondition.split("[|&()>!=\\s]+")));
@@ -1398,6 +1474,134 @@ public class PetriNetViewer extends JPanel {
 			return String.valueOf(Math.round(value));
 		}
 		return String.format("%.3f", Double.valueOf(value));
+	}
+
+	/**
+	 * Custom ellipse place shape that renders initial marking tokens prominently centered inside the place circle.
+	 */
+	private static final class PetriPlaceShape extends mxEllipseShape {
+
+		private static final Color TOKEN_COLOR = new Color(0x1A, 0x1A, 0x1A);
+
+		@Override
+		public void paintShape(mxGraphics2DCanvas canvas, mxCellState state) {
+			super.paintShape(canvas, state);
+			int tokens = mxUtils.getInt(state.getStyle(), STYLE_KEY_TOKENS, 0);
+			if (tokens <= 0) {
+				return;
+			}
+			Graphics2D g = canvas.getGraphics();
+			if (g == null) {
+				return;
+			}
+			Color oldColor = g.getColor();
+			Font oldFont = g.getFont();
+			Object oldAA = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+			try {
+				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				double minDim = Math.min(state.getWidth(), state.getHeight());
+				double cx = state.getCenterX();
+				double cy = state.getCenterY();
+				g.setColor(TOKEN_COLOR);
+				if (tokens == 1) {
+					double dotSize = Math.max(5.0, minDim * 0.36);
+					g.fill(new Ellipse2D.Double(cx - dotSize / 2.0, cy - dotSize / 2.0, dotSize, dotSize));
+				} else {
+					double dotSize = Math.max(8.0, minDim * 0.48);
+					g.fill(new Ellipse2D.Double(cx - dotSize / 2.0, cy - dotSize / 2.0, dotSize, dotSize));
+					String text = String.valueOf(tokens);
+					Font font = oldFont.deriveFont(Font.BOLD, (float) Math.max(7.0, dotSize * 0.55));
+					g.setFont(font);
+					g.setColor(Color.WHITE);
+					FontMetrics fm = g.getFontMetrics();
+					float textX = (float) (cx - fm.stringWidth(text) / 2.0);
+					float textY = (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0);
+					g.drawString(text, textX, textY);
+				}
+			} finally {
+				g.setColor(oldColor);
+				g.setFont(oldFont);
+				if (oldAA != null) {
+					g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+				}
+			}
+		}
+	}
+
+	private static final class LegendSwatchIcon implements Icon {
+
+		private final boolean stepBox;
+		private final boolean drawToken;
+		private final Color fill;
+		private final Color stroke;
+		private final int width;
+		private final int height;
+
+		private LegendSwatchIcon(boolean stepBox, boolean drawToken, Color fill, Color stroke, int width, int height) {
+			this.stepBox = stepBox;
+			this.drawToken = drawToken;
+			this.fill = fill;
+			this.stroke = stroke;
+			this.width = width;
+			this.height = height;
+		}
+
+		static LegendSwatchIcon circle(String fillHex, String strokeHex) {
+			return new LegendSwatchIcon(false, false, Color.decode(fillHex), Color.decode(strokeHex), 14, 14);
+		}
+
+		static LegendSwatchIcon tokenCircle(String fillHex, String strokeHex) {
+			return new LegendSwatchIcon(false, true, Color.decode(fillHex), Color.decode(strokeHex), 14, 14);
+		}
+
+		static LegendSwatchIcon stepBox(String fillHex, String strokeHex) {
+			return new LegendSwatchIcon(true, false, Color.decode(fillHex), Color.decode(strokeHex), 18, 12);
+		}
+
+		@Override
+		public void paintIcon(Component c, Graphics graphics, int x, int y) {
+			if (!(graphics instanceof Graphics2D g)) {
+				return;
+			}
+			Graphics2D g2 = (Graphics2D) g.create();
+			try {
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				if (stepBox) {
+					RoundRectangle2D rect = new RoundRectangle2D.Double(x + 1.0, y + 1.0, width - 2.0, height - 2.0, 4.0, 4.0);
+					g2.setColor(fill);
+					g2.fill(rect);
+					g2.setColor(stroke);
+					g2.setStroke(new BasicStroke(1.3f));
+					g2.draw(rect);
+				} else {
+					Ellipse2D circle = new Ellipse2D.Double(x + 1.0, y + 1.0, width - 2.0, height - 2.0);
+					g2.setColor(fill);
+					g2.fill(circle);
+					g2.setColor(stroke);
+					g2.setStroke(new BasicStroke(1.3f));
+					g2.draw(circle);
+					if (drawToken) {
+						double dotSize = 6.0;
+						double cx = x + width / 2.0;
+						double cy = y + height / 2.0;
+						g2.setColor(PetriPlaceShape.TOKEN_COLOR);
+						g2.fill(new Ellipse2D.Double(cx - dotSize / 2.0, cy - dotSize / 2.0, dotSize, dotSize));
+					}
+				}
+			} finally {
+				g2.dispose();
+			}
+		}
+
+		@Override
+		public int getIconWidth() {
+			return width;
+		}
+
+		@Override
+		public int getIconHeight() {
+			return height;
+		}
 	}
 
 	private record VertexDetectionSubNet(Place vertexPlace, Transition detectionTransition, Place detectedPlace) {}

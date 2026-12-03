@@ -20,8 +20,12 @@ public class MainTest {
 	public void testMainWithDefaultExamplesDirectoryAndNoGuiRunsComparison() {
 		String output = runCapturingStdout(new String[] { "--no-gui" });
 
-		assertThat(output).contains("=== QESM Attack Graph Strategy Comparison ===", "Advise SCADA - Random");
-		assertThat(output).doesNotContain("Advise SCADA - Greedy", "Advise SCADA - Cautious", "Advise SCADA - Low Hanging Fruit");
+		assertThat(output).contains("=== QESM Attack Graph Strategy Comparison ===", "SCADA - Insider (Advise Baseline)");
+		assertThat(output).doesNotContain(
+			"SCADA - External Nation-State",
+			"SCADA - Disgruntled Admin",
+			"Cloud Production - EDR Stealth Breach"
+		);
 	}
 
 	@Test

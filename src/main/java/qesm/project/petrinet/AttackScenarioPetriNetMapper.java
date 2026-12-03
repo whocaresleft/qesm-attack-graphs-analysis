@@ -101,7 +101,7 @@ public final class AttackScenarioPetriNetMapper {
 			for (Vertex vertex : scenario.getInitialMarking()) marking.setTokens(placeOf(vertex.getUuid()), 1);
 			for (Step step : scenario.getGraph().getSteps()) mapStep(step);
 			
-			return AttackScenarioPetriNet.create(net, marking, attackerIdle, vertexPlaces, detectionPlaces, goalCondition(), failCondition());
+			return AttackScenarioPetriNet.create(scenario, net, marking, attackerIdle, vertexPlaces, detectionPlaces, goalCondition(), failCondition());
 		}
 		
 		// ---------------------------------------------------------------- vertices

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackGraph uuid="00000000-0000-0000-0000-000000000005" name="Single-Step-Attack-Graph">
+  <vertices>
+    <access uuid="00000000-0000-0000-0000-0000000005a1" name="StartAccess"/>
+    <goal uuid="00000000-0000-0000-0000-0000000005e1" name="Goal" value="10.0"/>
+  </vertices>
+  <steps>
+    <step uuid="00000000-0000-0000-0000-000000000501" name="AttackStep"
+          successProbability="0.7" failureProbability="0.2" failureDetectedProbability="0.1">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.1"/>
+      <requires ref="00000000-0000-0000-0000-0000000005a1"/>
+      <produces ref="00000000-0000-0000-0000-0000000005e1"/>
+    </step>
+  </steps>
+</attackGraph>

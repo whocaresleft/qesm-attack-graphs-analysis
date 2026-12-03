@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackGraph uuid="00000000-0000-0000-0000-000000000003" name="Enterprise-Heist-Attack-Graph">
+  <vertices>
+    <!-- Accesses (EA1..EA8) -->
+    <access uuid="00000000-0000-0000-0000-0000000030a1" name="EA1_PhishedWorkstation">
+      <detectionTime type="exponential" rate="0.22"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a2" name="EA2_PhysicalBadgeLobby">
+      <detectionTime type="exponential" rate="0.04"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a3" name="EA3_PrintSpoolerHost">
+      <detectionTime type="exponential" rate="0.10"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a4" name="EA4_LegacyArchiveShare">
+      <detectionTime type="exponential" rate="0.06"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a5" name="EA5_HelpdeskJumpbox">
+      <detectionTime type="exponential" rate="0.04"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a6" name="EA6_DomainController">
+      <detectionTime type="exponential" rate="0.03"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a7" name="EA7_TreasuryMiddleware">
+      <detectionTime type="exponential" rate="0.03"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000030a8" name="EA8_SwiftVaultServer">
+      <detectionTime type="exponential" rate="0.03"/>
+    </access>
+
+    <!-- Skills (ES1..ES3) -->
+    <skill uuid="00000000-0000-0000-0000-0000000030c1" name="ES1_KerberoastSkill"/>
+    <skill uuid="00000000-0000-0000-0000-0000000030c2" name="ES2_PrintNightmareSkill"/>
+    <skill uuid="00000000-0000-0000-0000-0000000030c3" name="ES3_SwiftProtocolSkill"/>
+
+    <!-- Knowledge (EK1..EK4) -->
+    <knowledge uuid="00000000-0000-0000-0000-0000000030d1" name="EK1_DomainUserCreds"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000030d2" name="EK2_SpnAccountList"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000030d3" name="EK3_ServerRoomPin"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000030d4" name="EK4_SwiftRoutingKey"/>
+
+    <!-- Goals (EG1..EG5) -->
+    <goal uuid="00000000-0000-0000-0000-0000000030e1" name="EG1_PrintQueueDisruption" value="3.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000030e2" name="EG2_ArchiveMemoLeak" value="4.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000030e3" name="EG3_DomainRansomware" value="45.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000030e4" name="EG4_ForgeWireTransfer" value="90.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000030e5" name="EG5_DrainSwiftErpVault" value="120.0"/>
+  </vertices>
+
+  <steps>
+    <step uuid="00000000-0000-0000-0000-000000003100" name="et0_CloneBadgeServerRoom"
+          successProbability="0.80" failureProbability="0.10" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.10"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a2"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a6"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003101" name="et1_PhysicalTapPrintLan"
+          successProbability="0.85" failureProbability="0.10" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="2.0"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a2"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003102" name="et2_ExploitPrintSpooler"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="6.5"/>
+      <detectionTime type="exponential" rate="0.20"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000030c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003103" name="et3_LocalPrintDisruption"
+          successProbability="0.90" failureProbability="0.05" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="3.0"/>
+      <detectionTime type="exponential" rate="0.15"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a3"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e1"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003104" name="et4_SlowStealthShareEnum"
+          successProbability="0.90" failureProbability="0.10" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.22"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d1"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003105" name="et5_PassiveLdapSleepEnum"
+          successProbability="0.90" failureProbability="0.10" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.22"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a1"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003106" name="et6_DecryptArchiveMemos"
+          successProbability="0.90" failureProbability="0.10" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.50"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e2"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003107" name="et7_KerberoastJumpbox"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="1.8"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d1"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d2"/>
+      <requires ref="00000000-0000-0000-0000-0000000030c1"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003108" name="et8_DcsyncDomainController"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="1.8"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a5"/>
+      <requires ref="00000000-0000-0000-0000-0000000030c1"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a6"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003109" name="et9_PivotTreasuryMiddleware"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="1.8"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000030c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a7"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003110" name="et10_UnlockSwiftVaultServer"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="1.8"/>
+      <detectionTime type="exponential" rate="0.04"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a7"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d4"/>
+      <produces ref="00000000-0000-0000-0000-0000000030a8"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003111" name="et11_DrainSwiftErpVault"
+          successProbability="0.96" failureProbability="0.02" failureDetectedProbability="0.02">
+      <duration type="exponential" rate="2.0"/>
+      <detectionTime type="exponential" rate="0.04"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a8"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003112" name="et12_ForgeWireTransfer"
+          successProbability="0.92" failureProbability="0.04" failureDetectedProbability="0.04">
+      <duration type="exponential" rate="1.6"/>
+      <detectionTime type="exponential" rate="0.06"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a7"/>
+      <requires ref="00000000-0000-0000-0000-0000000030d4"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003113" name="et13_DeployGpoRansomware"
+          successProbability="0.90" failureProbability="0.05" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="0.12"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000030c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003114" name="et14_SwiftFollowUpRansom"
+          successProbability="0.90" failureProbability="0.05" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="0.10"/>
+      <requires ref="00000000-0000-0000-0000-0000000030e5"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003115" name="et15_DcDumpArchiveShare"
+          successProbability="0.90" failureProbability="0.05" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="0.08"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a4"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e2"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003116" name="et16_DcHijackPrintFleet"
+          successProbability="0.90" failureProbability="0.05" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="0.08"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a3"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e1"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000003117" name="et17_WireTransferToVaultSweep"
+          successProbability="0.92" failureProbability="0.04" failureDetectedProbability="0.04">
+      <duration type="exponential" rate="1.6"/>
+      <detectionTime type="exponential" rate="0.05"/>
+      <requires ref="00000000-0000-0000-0000-0000000030e4"/>
+      <requires ref="00000000-0000-0000-0000-0000000030a8"/>
+      <produces ref="00000000-0000-0000-0000-0000000030e5"/>
+    </step>
+  </steps>
+</attackGraph>

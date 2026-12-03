@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackScenario uuid="10000000-0000-0000-0000-000000000004"
+                name="Cloud Production - EDR Stealth Breach"
+                strategy="random"
+                goalsRequired="ANY"
+                timeBound="25.0">
+  <graph ref="00000000-0000-0000-0000-000000000002"/>
+  <targets>
+    <goalRef ref="00000000-0000-0000-0000-0000000020e1"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000020e2"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000020e3"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000020e4"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000020e5"/>
+  </targets>
+  <initialMarking>
+    <vertexRef ref="00000000-0000-0000-0000-0000000020a1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000020c2"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000020c3"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000020d1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000020d2"/>
+  </initialMarking>
+  <failCondition type="anydetection"/>
+</attackScenario>

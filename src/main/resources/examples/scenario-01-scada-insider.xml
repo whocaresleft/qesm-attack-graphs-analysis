@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000001"
-                name="Advise SCADA - Random"
+                name="SCADA - Insider (Advise Baseline)"
                 strategy="random"
                 goalsRequired="ANY"
                 timeBound="30.0">
@@ -12,7 +12,7 @@
     <goalRef ref="00000000-0000-0000-0000-0000000000e4"/>
     <goalRef ref="00000000-0000-0000-0000-0000000000e5"/>
   </targets>
-  <!-- Initial marking from the professor's Advise_AttackGraphTopology.xpn: A1, K1, K2, K3, K4 -->
+  <!-- Disgruntled Insider: local physical access + internal credentials (K1..K4), no exploit skills -->
   <initialMarking>
     <vertexRef ref="00000000-0000-0000-0000-0000000000a1"/>
     <vertexRef ref="00000000-0000-0000-0000-0000000000d1"/>

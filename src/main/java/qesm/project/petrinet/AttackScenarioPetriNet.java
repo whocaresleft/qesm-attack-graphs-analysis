@@ -3,6 +3,7 @@ package qesm.project.petrinet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,7 @@ import qesm.project.scenario.AttackScenario;
  */
 public class AttackScenarioPetriNet {
 
+	private final AttackScenario scenario;
 	private final PetriNet net;
 	private final Marking initialMarking;
 	private final Place attackerIdle;
@@ -29,7 +31,8 @@ public class AttackScenarioPetriNet {
 	private final String goalCondition;
 	private final Optional<String> failCondition;
 	
-	private AttackScenarioPetriNet(PetriNet net, Marking initialMarking, Place attackerIdle, Map<UUID, Place> vertexPlaces, Collection<Place> detectionPlaces, String goalCondition, Optional<String> failCondition) {
+	private AttackScenarioPetriNet(AttackScenario scenario, PetriNet net, Marking initialMarking, Place attackerIdle, Map<UUID, Place> vertexPlaces, Collection<Place> detectionPlaces, String goalCondition, Optional<String> failCondition) {
+		this.scenario = Objects.requireNonNull(scenario, "scenario must not be null");
 		this.net = net;
 		this.initialMarking = initialMarking;
 		this.attackerIdle = attackerIdle;
@@ -39,9 +42,12 @@ public class AttackScenarioPetriNet {
 		this.failCondition = failCondition;
 	}
 	
-	static AttackScenarioPetriNet create(PetriNet net, Marking initialMarking, Place attackerIdle, Map<UUID, Place> vertexPlaces, Collection<Place> detectionPlaces, String goalCondition, Optional<String> failCondition) {
-		return new AttackScenarioPetriNet(net, initialMarking, attackerIdle, vertexPlaces, detectionPlaces, goalCondition, failCondition);
+	static AttackScenarioPetriNet create(AttackScenario scenario, PetriNet net, Marking initialMarking, Place attackerIdle, Map<UUID, Place> vertexPlaces, Collection<Place> detectionPlaces, String goalCondition, Optional<String> failCondition) {
+		return new AttackScenarioPetriNet(scenario, net, initialMarking, attackerIdle, vertexPlaces, detectionPlaces, goalCondition, failCondition);
 	}
+	
+	/** @return the source attack scenario from which this Petri net was mapped */
+	public AttackScenario getScenario() { return scenario; }
 	
 	/** @return the Petri net */
 	public PetriNet getNet() { return net; }

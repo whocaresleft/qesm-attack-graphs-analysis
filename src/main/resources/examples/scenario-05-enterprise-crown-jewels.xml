@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackScenario uuid="10000000-0000-0000-0000-000000000005"
+                name="Enterprise Network - Crown Jewels Heist"
+                strategy="random"
+                goalsRequired="ANY"
+                timeBound="25.0">
+  <graph ref="00000000-0000-0000-0000-000000000003"/>
+  <targets>
+    <goalRef ref="00000000-0000-0000-0000-0000000030e3"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000030e4"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000030e5"/>
+  </targets>
+  <initialMarking>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030a1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030c1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030c2"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030c3"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030d1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030d2"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000030d4"/>
+  </initialMarking>
+  <failCondition type="anydetection"/>
+</attackScenario>

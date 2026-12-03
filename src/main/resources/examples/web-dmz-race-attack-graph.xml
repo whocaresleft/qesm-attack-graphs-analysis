@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackGraph uuid="00000000-0000-0000-0000-000000000004" name="Web-DMZ-Race-Attack-Graph">
+  <vertices>
+    <!-- Accesses (WA1..WA8) -->
+    <access uuid="00000000-0000-0000-0000-0000000040a1" name="WA1_MonitoredWebShell">
+      <detectionTime type="exponential" rate="0.65"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a2" name="WA2_VpnPartnerGateway">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a3" name="WA3_RedisSessionCluster">
+      <detectionTime type="exponential" rate="0.08"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a4" name="WA4_InternalApiGateway">
+      <detectionTime type="exponential" rate="0.06"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a5" name="WA5_CheckoutWorkerPod">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a6" name="WA6_HypervisorHost">
+      <detectionTime type="exponential" rate="0.10"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a7" name="WA7_PrimarySqlMaster">
+      <detectionTime type="exponential" rate="0.08"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000040a8" name="WA8_ColdGlacierVault">
+      <detectionTime type="exponential" rate="0.05"/>
+    </access>
+
+    <!-- Skills (WS1..WS3) -->
+    <skill uuid="00000000-0000-0000-0000-0000000040c1" name="WS1_KernelZeroDaySkill"/>
+    <skill uuid="00000000-0000-0000-0000-0000000040c2" name="WS2_BlindSqliSkill"/>
+    <skill uuid="00000000-0000-0000-0000-0000000040c3" name="WS3_TokenReplaySkill"/>
+
+    <!-- Knowledge (WK1..WK4) -->
+    <knowledge uuid="00000000-0000-0000-0000-0000000040d1" name="WK1_DotEnvConfigPath"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000040d2" name="WK2_OpenApiRouteSpec"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000040d3" name="WK3_SqlMasterHostname"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000040d4" name="WK4_PartnerVpnCert"/>
+
+    <!-- Goals (WG1..WG5) -->
+    <goal uuid="00000000-0000-0000-0000-0000000040e1" name="WG1_LiveCheckoutSkim" value="30.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000040e2" name="WG2_MerchantApiKeySteal" value="24.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000040e3" name="WG3_FullSqlMasterDump" value="80.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000040e4" name="WG4_HypervisorRootkit" value="95.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000040e5" name="WG5_DestroyColdBackups" value="75.0"/>
+  </vertices>
+
+  <steps>
+    <step uuid="00000000-0000-0000-0000-000000004100" name="wt0_PartnerVpnLogin"
+          successProbability="0.85" failureProbability="0.10" failureDetectedProbability="0.05">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="0.08"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a2"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d4"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004101" name="wt1_PartnerDbMaintenance"
+          successProbability="0.80" failureProbability="0.10" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="1.0"/>
+      <detectionTime type="exponential" rate="0.10"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a2"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d3"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d4"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a7"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004102" name="wt2_CompileKernelExploit"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.14"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c1"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a6"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004103" name="wt3_ImplantHypervisorRootkit"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.25"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c1"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004104" name="wt4_BlindTimeBasedSqli"
+          successProbability="0.80" failureProbability="0.20" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.12"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d3"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a7"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004105" name="wt5_CrackEncryptedSqlDump"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.25"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a7"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004106" name="wt6_SlowGlacierVaultSync"
+          successProbability="0.80" failureProbability="0.20" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.10"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a8"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004107" name="wt7_WipeGlacierBackups"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.25"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a8"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004108" name="wt8_HypervisorToSqlPivot"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.25"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a7"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004109" name="wt9_SqlToGlacierPivot"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.25"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a7"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a8"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004110" name="wt10_RootkitToBackupWipe"
+          successProbability="0.85" failureProbability="0.15" failureDetectedProbability="0.0">
+      <duration type="exponential" rate="0.30"/>
+      <requires ref="00000000-0000-0000-0000-0000000040e4"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004111" name="wt11_GrabDotEnvRedisCreds"
+          successProbability="0.96" failureProbability="0.01" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="9.0"/>
+      <detectionTime type="exponential" rate="1.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d1"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004112" name="wt12_HijackApiGatewayJwt"
+          successProbability="0.96" failureProbability="0.01" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="9.0"/>
+      <detectionTime type="exponential" rate="0.5"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a3"/>
+      <requires ref="00000000-0000-0000-0000-0000000040d2"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004113" name="wt13_PivotCheckoutWorker"
+          successProbability="0.96" failureProbability="0.01" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="9.0"/>
+      <detectionTime type="exponential" rate="0.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004114" name="wt14_SkimLiveCheckoutStream"
+          successProbability="0.96" failureProbability="0.01" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="9.0"/>
+      <detectionTime type="exponential" rate="0.3"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a5"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e1"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004115" name="wt15_HarvestGatewayApiKeys"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="8.5"/>
+      <detectionTime type="exponential" rate="0.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a4"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e2"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004116" name="wt16_RedisDirectWorkerReplay"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="8.5"/>
+      <detectionTime type="exponential" rate="0.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a3"/>
+      <requires ref="00000000-0000-0000-0000-0000000040c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000040a5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000004117" name="wt17_SkimmerToApiKeySweep"
+          successProbability="0.95" failureProbability="0.02" failureDetectedProbability="0.03">
+      <duration type="exponential" rate="8.0"/>
+      <detectionTime type="exponential" rate="0.3"/>
+      <requires ref="00000000-0000-0000-0000-0000000040e1"/>
+      <requires ref="00000000-0000-0000-0000-0000000040a4"/>
+      <produces ref="00000000-0000-0000-0000-0000000040e2"/>
+    </step>
+  </steps>
+</attackGraph>

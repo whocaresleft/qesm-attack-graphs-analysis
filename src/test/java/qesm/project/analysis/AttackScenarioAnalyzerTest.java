@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +28,7 @@ import qesm.project.scenario.failcondition.NeverFail;
 import qesm.project.scenario.strategy.AttackStrategy;
 import qesm.project.scenario.strategy.Cautious;
 import qesm.project.scenario.strategy.Greedy;
+import qesm.project.scenario.strategy.LowHangingFruit;
 import qesm.project.scenario.strategy.Random;
 
 public class AttackScenarioAnalyzerTest {
@@ -182,20 +182,82 @@ public class AttackScenarioAnalyzerTest {
 	}
 
 	@Test
-	public void testAnalyzeAdviseExamplesDistinguishesStrategies() {
+	public void testAnalyzeShippedScadaAdversaryOrganizationsReflectsInsiderAdvantage() {
 		List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(Path.of("src/main/resources/examples"));
-		List<ScenarioAnalysisResult> results = this.analyzer.analyzeAll(scenarios, 20.0, 1.0);
+		AttackScenario scadaInsider = scenarios.get(0);
+		AttackScenario scadaNationState = scenarios.get(1);
+		AttackScenario scadaAdmin = scenarios.get(2);
 
-		assertThat(results).hasSize(4);
-		double[] finalGoals = results.stream().mapToDouble(result -> result.getFinalGoalProbability()).toArray();
-		long distinctGoalCount = Arrays.stream(finalGoals).distinct().count();
-		assertThat(distinctGoalCount).isEqualTo(4L);
+		ScenarioAnalysisResult nationStateResult = this.analyzer.analyze(scadaNationState, 30.0, 0.5);
+		ScenarioAnalysisResult adminResult = this.analyzer.analyze(scadaAdmin, 30.0, 0.5);
 
-		ScenarioAnalysisResult cautiousResult = results.get(2);
-		ScenarioAnalysisResult lowHangingResult = results.get(3);
-		assertThat(cautiousResult.getStrategyName()).isEqualTo("Cautious");
-		assertThat(lowHangingResult.getStrategyName()).isEqualTo("LowHangingFruit");
-		assertThat(cautiousResult.getFinalDetectedProbability()).isLessThan(lowHangingResult.getFinalDetectedProbability());
+		assertThat(adminResult.getFinalGoalProbability()).isGreaterThan(nationStateResult.getFinalGoalProbability());
+		assertThat(adminResult.getFinalDetectedProbability()).isLessThan(nationStateResult.getFinalDetectedProbability());
+		assertThat(adminResult.getMeanAttackDuration()).isLessThan(nationStateResult.getMeanAttackDuration());
+
+		List<ScenarioAnalysisResult> insiderResults = analyzeAcrossAllStrategies(scadaInsider);
+		ScenarioAnalysisResult randomResult = resultForStrategy(insiderResults, "Random");
+		ScenarioAnalysisResult greedyResult = resultForStrategy(insiderResults, "Greedy");
+		ScenarioAnalysisResult cautiousResult = resultForStrategy(insiderResults, "Cautious");
+		assertThat(cautiousResult.getFinalGoalProbability()).isGreaterThan(randomResult.getFinalGoalProbability());
+		assertThat(cautiousResult.getFinalGoalProbability()).isGreaterThan(greedyResult.getFinalGoalProbability());
+	}
+
+	@Test
+	public void testAnalyzeShippedStrategyShowcaseScenariosDemonstrateEachWinningStrategy() {
+		List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(Path.of("src/main/resources/examples"));
+
+		// Cloud Production - EDR Stealth Breach: Cautious wins
+		List<ScenarioAnalysisResult> cloudResults = analyzeAcrossAllStrategies(scenarios.get(3));
+		ScenarioAnalysisResult cloudCautious = resultForStrategy(cloudResults, "Cautious");
+		for (ScenarioAnalysisResult other : cloudResults) {
+			if (!other.getStrategyName().equals("Cautious")) {
+				assertThat(cloudCautious.getFinalGoalProbability()).isGreaterThan(other.getFinalGoalProbability());
+				assertThat(cloudCautious.getFinalExpectedValue()).isGreaterThan(other.getFinalExpectedValue());
+			}
+		}
+
+		// Enterprise Network - Crown Jewels Heist: Greedy wins
+		List<ScenarioAnalysisResult> enterpriseResults = analyzeAcrossAllStrategies(scenarios.get(4));
+		ScenarioAnalysisResult enterpriseGreedy = resultForStrategy(enterpriseResults, "Greedy");
+		ScenarioAnalysisResult enterpriseRandom = resultForStrategy(enterpriseResults, "Random");
+		ScenarioAnalysisResult enterpriseCautious = resultForStrategy(enterpriseResults, "Cautious");
+		for (ScenarioAnalysisResult other : enterpriseResults) {
+			if (!other.getStrategyName().equals("Greedy")) {
+				assertThat(enterpriseGreedy.getFinalGoalProbability()).isGreaterThan(other.getFinalGoalProbability());
+				assertThat(enterpriseGreedy.getFinalExpectedValue()).isGreaterThan(other.getFinalExpectedValue());
+			}
+		}
+		assertThat(enterpriseGreedy.getMeanAttackDuration()).isLessThan(enterpriseRandom.getMeanAttackDuration());
+		assertThat(enterpriseGreedy.getMeanAttackDuration()).isLessThan(enterpriseCautious.getMeanAttackDuration());
+
+		// Web DMZ - Incident Containment Race: LowHangingFruit wins
+		List<ScenarioAnalysisResult> webResults = analyzeAcrossAllStrategies(scenarios.get(5));
+		ScenarioAnalysisResult webLhf = resultForStrategy(webResults, "LowHangingFruit");
+		for (ScenarioAnalysisResult other : webResults) {
+			if (!other.getStrategyName().equals("LowHangingFruit")) {
+				assertThat(webLhf.getFinalGoalProbability()).isGreaterThan(other.getFinalGoalProbability());
+				assertThat(webLhf.getFinalExpectedValue()).isGreaterThan(other.getFinalExpectedValue());
+				assertThat(webLhf.getMeanAttackDuration()).isLessThan(other.getMeanAttackDuration());
+			}
+		}
+	}
+
+	private List<ScenarioAnalysisResult> analyzeAcrossAllStrategies(AttackScenario baseScenario) {
+		List<AttackScenario> variants = List.of(
+			AttackScenarioBuilder.clone(baseScenario).withStrategy(new Random()).build(),
+			AttackScenarioBuilder.clone(baseScenario).withStrategy(new Greedy()).build(),
+			AttackScenarioBuilder.clone(baseScenario).withStrategy(new Cautious()).build(),
+			AttackScenarioBuilder.clone(baseScenario).withStrategy(new LowHangingFruit()).build()
+		);
+		return this.analyzer.analyzeAll(variants, baseScenario.getTimeBound(), 0.5);
+	}
+
+	private static ScenarioAnalysisResult resultForStrategy(List<ScenarioAnalysisResult> results, String strategyName) {
+		return results.stream()
+			.filter(result -> strategyName.equals(result.getStrategyName()))
+			.findFirst()
+			.orElseThrow();
 	}
 
 	@Test

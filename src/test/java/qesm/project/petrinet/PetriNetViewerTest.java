@@ -3,9 +3,13 @@ package qesm.project.petrinet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -318,15 +322,54 @@ public class PetriNetViewerTest {
 	}
 
 	@Test
-	void testNetOverviewButtonDisablesExpandStepButtonAndShowsOverviewDetails() {
-		window.button("netOverviewButton").click();
+	void testCollapsedViewColorsPlacesByVertexTypeAndStoresTokenCountInStyle() {
+		CellSnapshot a1 = readVertexSnapshot("mainGraphComponent", "A1");
+		assertThat(a1.style()).isEqualTo(PetriNetViewer.STYLE_ACCESS_PLACE + ";" + PetriNetViewer.STYLE_KEY_TOKENS + "=1");
+		assertThat(a1.label()).isEqualTo("A1\ndet");
 
-		window.button("expandStepButton").requireDisabled();
-		assertThat(window.textBox("detailsArea").text()).contains(
-			"High-Level Attack Petri Net",
-			"Steps (collapsed sub-nets): 2 (expanded: 0)",
-			"Vertex places: 6"
+		CellSnapshot a2 = readVertexSnapshot("mainGraphComponent", "A2");
+		assertThat(a2.style()).isEqualTo(PetriNetViewer.STYLE_ACCESS_PLACE);
+		assertThat(a2.label()).isEqualTo("A2");
+
+		CellSnapshot s1 = readVertexSnapshot("mainGraphComponent", "S1");
+		assertThat(s1.style()).isEqualTo(PetriNetViewer.STYLE_SKILL_PLACE + ";" + PetriNetViewer.STYLE_KEY_TOKENS + "=1");
+		assertThat(s1.label()).isEqualTo("S1");
+
+		CellSnapshot k1 = readVertexSnapshot("mainGraphComponent", "K1");
+		assertThat(k1.style()).isEqualTo(PetriNetViewer.STYLE_KNOWLEDGE_PLACE + ";" + PetriNetViewer.STYLE_KEY_TOKENS + "=1");
+		assertThat(k1.label()).isEqualTo("K1");
+
+		CellSnapshot g1 = readVertexSnapshot("mainGraphComponent", "G1");
+		assertThat(g1.style()).isEqualTo(PetriNetViewer.STYLE_GOAL_PLACE);
+		assertThat(g1.label()).isEqualTo("G1\ndet");
+
+		CellSnapshot g2 = readVertexSnapshot("mainGraphComponent", "G2");
+		assertThat(g2.style()).isEqualTo(PetriNetViewer.STYLE_GOAL_PLACE);
+		assertThat(g2.label()).isEqualTo("G2");
+
+		window.checkBox("showVertexDetectionsCheckBox").check();
+		CellSnapshot a1Det = readVertexSnapshot("mainGraphComponent", "A1_detected");
+		assertThat(a1Det.style()).isEqualTo(PetriNetViewer.STYLE_DETECTION_PLACE);
+
+		Collection<Component> removedButtons = window.robot().finder().findAll(
+			c -> "netOverviewButton".equals(c.getName())
 		);
+		assertThat(removedButtons).isEmpty();
+	}
+
+	@Test
+	void testCollapsedViewUsesUnifiedMacroArrowsWhileSubNetKeepsSirioArcStyles() {
+		List<CellSnapshot> mainEdges = readEdgeSnapshots("mainGraphComponent");
+		assertThat(mainEdges).hasSize(7);
+		assertThat(mainEdges).allSatisfy(edge -> {
+			assertThat(baseStyleName(edge.style())).isEqualTo(PetriNetViewer.STYLE_MACRO_EDGE);
+			assertThat(edge.label()).isEmpty();
+		});
+
+		List<CellSnapshot> subNetEdges = readEdgeSnapshots("subNetGraphComponent");
+		assertThat(subNetEdges)
+			.extracting(edge -> baseStyleName(edge.style()))
+			.contains(PetriNetViewer.STYLE_READ_EDGE, PetriNetViewer.STYLE_UPDATER_EDGE);
 	}
 
 	@Test
@@ -334,7 +377,7 @@ public class PetriNetViewerTest {
 		window.button("zoomInButton").click();
 		window.button("zoomOutButton").click();
 		window.button("resetZoomButton").click();
-		window.button("fitMainGraphButton").click();
+		window.button("fitMainGraphButton").requireText("Fit").click();
 		window.button("fitSubNetButton").click();
 
 		double mainScale = getGraphScale("mainGraphComponent");
@@ -416,6 +459,39 @@ public class PetriNetViewerTest {
 		window.robot().waitForIdle();
 	}
 
+	private CellSnapshot readVertexSnapshot(String componentName, String name) {
+		mxGraphComponent graphComponent = findGraphComponent(componentName);
+		CellSnapshot[] holder = new CellSnapshot[1];
+		GuiActionRunner.execute(() -> {
+			mxGraph graphModel = graphComponent.getGraph();
+			Object cell = findVertexByName(graphModel, name);
+			if (cell instanceof mxCell mx) {
+				String style = mx.getStyle() != null ? mx.getStyle() : "";
+				String label = mx.getValue() != null ? mx.getValue().toString() : "";
+				holder[0] = new CellSnapshot(style, label);
+				return;
+			}
+			throw new AssertionError("Expected mxCell for vertex: " + name);
+		});
+		return Objects.requireNonNull(holder[0]);
+	}
+
+	private List<CellSnapshot> readEdgeSnapshots(String componentName) {
+		mxGraphComponent graphComponent = findGraphComponent(componentName);
+		List<CellSnapshot> snapshots = new ArrayList<>();
+		GuiActionRunner.execute(() -> {
+			mxGraph graphModel = graphComponent.getGraph();
+			for (Object cell : graphModel.getChildEdges(graphModel.getDefaultParent())) {
+				if (cell instanceof mxCell mx) {
+					String style = mx.getStyle() != null ? mx.getStyle() : "";
+					String label = mx.getValue() != null ? mx.getValue().toString() : "";
+					snapshots.add(new CellSnapshot(style, label));
+				}
+			}
+		});
+		return snapshots;
+	}
+
 	private mxGraphComponent findGraphComponent(String componentName) {
 		if (window.robot().finder().findByName(componentName) instanceof mxGraphComponent component) {
 			return component;
@@ -434,6 +510,13 @@ public class PetriNetViewerTest {
 		}
 		throw new AssertionError("Cell not found in graph: " + name);
 	}
+
+	private static String baseStyleName(String style) {
+		int sep = style.indexOf(';');
+		return sep >= 0 ? style.substring(0, sep) : style;
+	}
+
+	private record CellSnapshot(String style, String label) {}
 
 	private static UUID uuid(String suffix) {
 		return UUID.fromString("00000000-0000-0000-0000-" + "0".repeat(12 - suffix.length()) + suffix);

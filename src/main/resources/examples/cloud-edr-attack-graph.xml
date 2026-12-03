@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackGraph uuid="00000000-0000-0000-0000-000000000002" name="Cloud-EDR-Attack-Graph">
+  <vertices>
+    <!-- Accesses (CA1..CA8) -->
+    <access uuid="00000000-0000-0000-0000-0000000020a1" name="CA1_CiRunnerFoothold">
+      <detectionTime type="exponential" rate="0.005"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a2" name="CA2_PublicIngressPod">
+      <detectionTime type="exponential" rate="0.02"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a3" name="CA3_SsoAdminConsole">
+      <detectionTime type="exponential" rate="0.03"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a4" name="CA4_WorkerNodeRoot">
+      <detectionTime type="exponential" rate="0.25"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a5" name="CA5_IamAuditRole">
+      <detectionTime type="exponential" rate="0.005"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a6" name="CA6_TerraformStateBucket">
+      <detectionTime type="exponential" rate="0.005"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a7" name="CA7_VpcPeeringBastion">
+      <detectionTime type="exponential" rate="0.01"/>
+    </access>
+    <access uuid="00000000-0000-0000-0000-0000000020a8" name="CA8_ProdRdsReplica">
+      <detectionTime type="exponential" rate="0.008"/>
+    </access>
+
+    <!-- Skills (CS1..CS3) -->
+    <skill uuid="00000000-0000-0000-0000-0000000020c1" name="CS1_ContainerEscapeSkill"/>
+    <skill uuid="00000000-0000-0000-0000-0000000020c2" name="CS2_K8sApiExploitSkill"/>
+    <skill uuid="00000000-0000-0000-0000-0000000020c3" name="CS3_CloudIamLotlSkill"/>
+
+    <!-- Knowledge (CK1..CK4) -->
+    <knowledge uuid="00000000-0000-0000-0000-0000000020d1" name="CK1_CiDeployToken"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000020d2" name="CK2_TerraformStateUri"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000020d3" name="CK3_SsoPhishedOtp"/>
+    <knowledge uuid="00000000-0000-0000-0000-0000000020d4" name="CK4_KubeletClientKey"/>
+
+    <!-- Goals (CG1..CG5) -->
+    <goal uuid="00000000-0000-0000-0000-0000000020e1" name="CG1_ClusterCryptominer" value="15.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000020e2" name="CG2_TamperReleasePipeline" value="25.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000020e3" name="CG3_ClusterAdminTakeover" value="65.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000020e4" name="CG4_SilentReplicaPiiExfil" value="40.0"/>
+    <goal uuid="00000000-0000-0000-0000-0000000020e5" name="CG5_WipeProductionCloud" value="55.0"/>
+  </vertices>
+
+  <steps>
+    <step uuid="00000000-0000-0000-0000-000000002100" name="ct0_RuncIngressEscape"
+          successProbability="0.70" failureProbability="0.05" failureDetectedProbability="0.25">
+      <duration type="exponential" rate="3.5"/>
+      <detectionTime type="exponential" rate="18.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a2"/>
+      <requires ref="00000000-0000-0000-0000-0000000020c1"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002101" name="ct1_SsoConsoleHijack"
+          successProbability="0.80" failureProbability="0.10" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="0.20"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a3"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d3"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002102" name="ct2_SsoPipelineTamper"
+          successProbability="0.85" failureProbability="0.05" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="2.0"/>
+      <detectionTime type="exponential" rate="0.15"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a3"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d1"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e2"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002103" name="ct3_ExploitK8sApiServer"
+          successProbability="0.75" failureProbability="0.05" failureDetectedProbability="0.20">
+      <duration type="exponential" rate="4.0"/>
+      <detectionTime type="exponential" rate="20.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000020c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002104" name="ct4_SprayIamAdminRoles"
+          successProbability="0.55" failureProbability="0.05" failureDetectedProbability="0.40">
+      <duration type="exponential" rate="3.5"/>
+      <detectionTime type="exponential" rate="16.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d1"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002105" name="ct5_AggressiveVpcPortScan"
+          successProbability="0.65" failureProbability="0.05" failureDetectedProbability="0.30">
+      <duration type="exponential" rate="3.0"/>
+      <detectionTime type="exponential" rate="15.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a1"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a7"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002106" name="ct6_DumpKubeletSecrets"
+          successProbability="0.75" failureProbability="0.05" failureDetectedProbability="0.20">
+      <duration type="exponential" rate="2.5"/>
+      <detectionTime type="exponential" rate="10.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d4"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e3"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002107" name="ct7_DeployDaemonSetMiner"
+          successProbability="0.85" failureProbability="0.05" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="3.0"/>
+      <detectionTime type="exponential" rate="8.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a4"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e1"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002108" name="ct8_PoisonContainerRegistry"
+          successProbability="0.80" failureProbability="0.10" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="2.0"/>
+      <detectionTime type="exponential" rate="5.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d1"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e2"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002109" name="ct9_AssumeReadOnlyAuditRole"
+          successProbability="0.96" failureProbability="0.03" failureDetectedProbability="0.01">
+      <duration type="exponential" rate="1.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a1"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d1"/>
+      <requires ref="00000000-0000-0000-0000-0000000020c3"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002110" name="ct10_ReadS3TerraformState"
+          successProbability="0.96" failureProbability="0.03" failureDetectedProbability="0.01">
+      <duration type="exponential" rate="1.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a5"/>
+      <requires ref="00000000-0000-0000-0000-0000000020d2"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a6"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002111" name="ct11_EstablishBastionTunnel"
+          successProbability="0.96" failureProbability="0.03" failureDetectedProbability="0.01">
+      <duration type="exponential" rate="1.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a6"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a7"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002112" name="ct12_ConnectProdRdsReplica"
+          successProbability="0.96" failureProbability="0.03" failureDetectedProbability="0.01">
+      <duration type="exponential" rate="1.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a6"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a7"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a8"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002113" name="ct13_SilentReplicaPiiSync"
+          successProbability="0.96" failureProbability="0.03" failureDetectedProbability="0.01">
+      <duration type="exponential" rate="1.4"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a8"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e4"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002114" name="ct14_BastionBruteForceRds"
+          successProbability="0.60" failureProbability="0.10" failureDetectedProbability="0.30">
+      <duration type="exponential" rate="2.0"/>
+      <detectionTime type="exponential" rate="10.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020a7"/>
+      <requires ref="00000000-0000-0000-0000-0000000020c2"/>
+      <produces ref="00000000-0000-0000-0000-0000000020a8"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002115" name="ct15_ClusterAdminWipeCloud"
+          successProbability="0.85" failureProbability="0.05" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="2.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020e3"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e5"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002116" name="ct16_ClusterAdminBackdoorCi"
+          successProbability="0.85" failureProbability="0.05" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="2.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020e3"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e2"/>
+    </step>
+
+    <step uuid="00000000-0000-0000-0000-000000002117" name="ct17_ClusterAdminDumpRds"
+          successProbability="0.85" failureProbability="0.05" failureDetectedProbability="0.10">
+      <duration type="exponential" rate="1.5"/>
+      <detectionTime type="exponential" rate="2.0"/>
+      <requires ref="00000000-0000-0000-0000-0000000020e3"/>
+      <produces ref="00000000-0000-0000-0000-0000000020e4"/>
+    </step>
+  </steps>
+</attackGraph>

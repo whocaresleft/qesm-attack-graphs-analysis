@@ -13,9 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import qesm.project.scenario.AttackScenario;
-import qesm.project.scenario.strategy.Cautious;
-import qesm.project.scenario.strategy.Greedy;
-import qesm.project.scenario.strategy.LowHangingFruit;
 import qesm.project.scenario.strategy.Random;
 import qesm.project.xml.TestResourceHelper;
 import qesm.project.xml.exception.XmlLoadingException;
@@ -31,22 +28,41 @@ public class ScenarioDirectoryLoaderTest {
 	}
 
 	@Test
-	public void testLoadScenariosFromExamplesDirectoryLoadsFourAdviseScenarios() {
+	public void testLoadScenariosFromExamplesDirectoryLoadsAllShippedScenarios() {
 		List<AttackScenario> scenarios = this.loader.loadScenarios(Path.of("src/main/resources/examples"));
 
-		assertThat(scenarios).hasSize(4);
+		assertThat(scenarios).hasSize(7);
 		assertThat(scenarios)
 			.extracting(scenario -> scenario.getName())
 			.containsExactly(
-				"Advise SCADA - Random",
-				"Advise SCADA - Greedy",
-				"Advise SCADA - Cautious",
-				"Advise SCADA - Low Hanging Fruit"
+				"SCADA - Insider (Advise Baseline)",
+				"SCADA - External Nation-State",
+				"SCADA - Disgruntled Admin",
+				"Cloud Production - EDR Stealth Breach",
+				"Enterprise Network - Crown Jewels Heist",
+				"Web DMZ - Incident Containment Race",
+				"Demo - Single Step Translation"
 			);
-		assertThat(scenarios.get(0).getStrategy()).isInstanceOf(Random.class);
-		assertThat(scenarios.get(1).getStrategy()).isInstanceOf(Greedy.class);
-		assertThat(scenarios.get(2).getStrategy()).isInstanceOf(Cautious.class);
-		assertThat(scenarios.get(3).getStrategy()).isInstanceOf(LowHangingFruit.class);
+		assertThat(scenarios)
+			.extracting(scenario -> scenario.getGraph().getName())
+			.containsExactly(
+				"Advise-SCADA-Attack-Graph",
+				"Advise-SCADA-Attack-Graph",
+				"Advise-SCADA-Attack-Graph",
+				"Cloud-EDR-Attack-Graph",
+				"Enterprise-Heist-Attack-Graph",
+				"Web-DMZ-Race-Attack-Graph",
+				"Single-Step-Attack-Graph"
+			);
+		for (AttackScenario scenario : scenarios) {
+			assertThat(scenario.getStrategy()).isInstanceOf(Random.class);
+		}
+		for (int i = 0; i < 6; i++) {
+			assertThat(scenarios.get(i).getGraph().getVertices()).hasSize(20);
+			assertThat(scenarios.get(i).getGraph().getSteps()).hasSize(18);
+		}
+		assertThat(scenarios.get(6).getGraph().getVertices()).hasSize(2);
+		assertThat(scenarios.get(6).getGraph().getSteps()).hasSize(1);
 	}
 
 	@Test

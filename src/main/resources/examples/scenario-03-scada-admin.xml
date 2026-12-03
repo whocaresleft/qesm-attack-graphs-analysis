@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackScenario uuid="10000000-0000-0000-0000-000000000003"
+                name="SCADA - Disgruntled Admin"
+                strategy="random"
+                goalsRequired="ANY"
+                timeBound="30.0">
+  <graph ref="00000000-0000-0000-0000-000000000001"/>
+  <targets>
+    <goalRef ref="00000000-0000-0000-0000-0000000000e3"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000000e4"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000000e5"/>
+  </targets>
+  <!-- Disgruntled Admin: starts with network + corporate + admin access (A4, A5, A6) and server/control skills (S2, S3) -->
+  <initialMarking>
+    <vertexRef ref="00000000-0000-0000-0000-0000000000a4"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000000a5"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000000a6"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000000c2"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000000c3"/>
+  </initialMarking>
+  <failCondition type="anydetection"/>
+</attackScenario>

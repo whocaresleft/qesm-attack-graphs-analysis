@@ -439,6 +439,8 @@ public class AttackScenarioPetriNetMapperTest {
 	void testAttackScenarioPetriNetAccessorsAndToString() {
 		AttackScenarioPetriNet petriNet = mapScenario(new Random(), AnyDetection.get());
 
+		assertThat(petriNet.getScenario()).isNotNull();
+		assertThat(petriNet.getScenario().getGraph()).isSameAs(graph);
 		assertThat(petriNet.getVertexPlaces())
 			.hasSize(6)
 			.containsKey(accessA1.getUuid());

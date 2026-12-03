@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackScenario uuid="10000000-0000-0000-0000-000000000007"
+                name="Demo - Single Step Translation"
+                strategy="random"
+                goalsRequired="ANY"
+                timeBound="30.0">
+  <graph ref="00000000-0000-0000-0000-000000000005"/>
+  <targets>
+    <goalRef ref="00000000-0000-0000-0000-0000000005e1"/>
+  </targets>
+  <initialMarking>
+    <vertexRef ref="00000000-0000-0000-0000-0000000005a1"/>
+  </initialMarking>
+  <failCondition type="anydetection"/>
+</attackScenario>

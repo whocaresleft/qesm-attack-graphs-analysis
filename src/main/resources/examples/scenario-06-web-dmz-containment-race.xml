@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<attackScenario uuid="10000000-0000-0000-0000-000000000006"
+                name="Web DMZ - Incident Containment Race"
+                strategy="random"
+                goalsRequired="ANY"
+                timeBound="15.0">
+  <graph ref="00000000-0000-0000-0000-000000000004"/>
+  <targets>
+    <goalRef ref="00000000-0000-0000-0000-0000000040e1"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000040e2"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000040e3"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000040e4"/>
+    <goalRef ref="00000000-0000-0000-0000-0000000040e5"/>
+  </targets>
+  <initialMarking>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040a1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040c1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040c2"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040c3"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040d1"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040d2"/>
+    <vertexRef ref="00000000-0000-0000-0000-0000000040d3"/>
+  </initialMarking>
+  <failCondition type="anydetection"/>
+</attackScenario>
