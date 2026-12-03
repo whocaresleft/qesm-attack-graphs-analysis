@@ -1504,10 +1504,10 @@ public class PetriNetViewer extends JPanel {
 				double cy = state.getCenterY();
 				g.setColor(TOKEN_COLOR);
 				if (tokens == 1) {
-					double dotSize = Math.max(5.0, minDim * 0.36);
+					double dotSize = Math.max(4.0, minDim * 0.24);
 					g.fill(new Ellipse2D.Double(cx - dotSize / 2.0, cy - dotSize / 2.0, dotSize, dotSize));
 				} else {
-					double dotSize = Math.max(8.0, minDim * 0.48);
+					double dotSize = Math.max(7.0, minDim * 0.38);
 					g.fill(new Ellipse2D.Double(cx - dotSize / 2.0, cy - dotSize / 2.0, dotSize, dotSize));
 					String text = String.valueOf(tokens);
 					Font font = oldFont.deriveFont(Font.BOLD, (float) Math.max(7.0, dotSize * 0.55));
@@ -1581,7 +1581,7 @@ public class PetriNetViewer extends JPanel {
 					g2.setStroke(new BasicStroke(1.3f));
 					g2.draw(circle);
 					if (drawToken) {
-						double dotSize = 6.0;
+						double dotSize = 4.5;
 						double cx = x + width / 2.0;
 						double cy = y + height / 2.0;
 						g2.setColor(PetriPlaceShape.TOKEN_COLOR);
