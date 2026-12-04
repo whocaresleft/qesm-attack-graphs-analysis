@@ -391,7 +391,65 @@ public class PetriNetViewerTest {
 	@Test
 	void testConstructorWhenScenarioPetriNetIsNullThrowsNullPointerException() {
 		assertThatExceptionOfType(NullPointerException.class)
-			.isThrownBy(() -> new PetriNetViewer(null));
+			.isThrownBy(() -> new PetriNetViewer((AttackScenarioPetriNet) null));
+		assertThatExceptionOfType(NullPointerException.class)
+			.isThrownBy(() -> new PetriNetViewer((List<AttackScenarioPetriNet>) null));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> new PetriNetViewer(List.of()));
+	}
+
+	@Test
+	void testScenarioSelectorSwitchesBetweenMultiplePetriNets() {
+		AttackScenario firstScenario = AttackScenarioBuilder.create()
+			.withUuid(uuid("02"))
+			.withName("scenario")
+			.withGraph(graph)
+			.withGoalCombination(GoalCombination.ANY)
+			.withTimeBound(100.0)
+			.withStrategy(new Random())
+			.withFailCondition(AnyDetection.get())
+			.addTarget(goalG1)
+			.addVertexToInitialMarking(accessA1)
+			.build();
+		AttackGraph smallGraph = AttackGraphBuilder.create()
+			.withUuid(uuid("06"))
+			.withName("small")
+			.addVertex(accessA1)
+			.addVertex(goalG1)
+			.build();
+		AttackScenario secondScenario = AttackScenarioBuilder.create()
+			.withUuid(uuid("07"))
+			.withName("secondScenario")
+			.withGraph(smallGraph)
+			.withGoalCombination(GoalCombination.ANY)
+			.withTimeBound(50.0)
+			.withStrategy(new Random())
+			.withFailCondition(NeverFail.get())
+			.addTarget(goalG1)
+			.build();
+
+		AttackScenarioPetriNet firstNet = AttackScenarioPetriNetMapper.get().map(firstScenario);
+		AttackScenarioPetriNet secondNet = AttackScenarioPetriNetMapper.get().map(secondScenario);
+
+		if (!(window.target() instanceof JFrame frame)) {
+			throw new AssertionError("Expected JFrame window target");
+		}
+		GuiActionRunner.execute(() -> {
+			PetriNetViewer multiViewer = new PetriNetViewer(List.of(firstNet, secondNet));
+			frame.setContentPane(multiViewer);
+			frame.revalidate();
+			frame.repaint();
+		});
+		window.robot().waitForIdle();
+
+		window.comboBox("petriNetScenarioSelector").requireItemCount(2);
+		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(8);
+
+		window.comboBox("petriNetScenarioSelector").selectItem(1);
+		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(2);
+
+		window.comboBox("petriNetScenarioSelector").selectItem(0);
+		assertThat(getGraphVertexCount("mainGraphComponent")).isEqualTo(8);
 	}
 
 	private void replaceViewerWith(AttackScenarioPetriNet customPetriNet) {

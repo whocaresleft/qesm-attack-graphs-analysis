@@ -128,48 +128,49 @@ public class ScenarioComparisonViewerTest {
 			"P(Detected)",
 			"P(In Progress)",
 			"Expected Goal Value",
-			"Detection Breakdown",
-			"Critical Point Analysis"
+			"Detection Breakdown"
 		);
 		this.window.button("openPetriNetButton").requireEnabled();
+		this.window.button("openCriticalPointButton").requireEnabled();
 		assertThat(this.window.label("statusBar").text()).contains("Analyzed 1 scenario(s)");
-
-		this.window.tabbedPane("chartsTabbedPane").selectTab(5);
-		this.window.comboBox("criticalRunSelector").requireItemCount(1);
-		this.window.checkBox("highlightStepsCheckBox").requireSelected();
-		this.window.table("accessRankingTable").requireRowCount(1);
-		this.window.table("accessRankingTable").requireCellValue(TableCell.row(0).column(0), "A1");
-		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("ACCESS PLACE: A1");
 	}
 
 	@Test
-	public void testCriticalPointAnalysisTabUpdatesWithRunSelectorAndHighlightStepsToggle() {
+	public void testOpenCriticalPointAnalysisButtonOpensWindowWithRunSelectorAndHighlightStepsToggle() {
 		this.window.list("scenarioList").clickItem(2);
 		this.window.button("runAnalysisButton").click();
-		this.window.tabbedPane("chartsTabbedPane").selectTab(5);
+		this.window.button("openCriticalPointButton").click();
 
-		this.window.comboBox("criticalRunSelector").requireItemCount(2);
-		this.window.comboBox("criticalRunSelector").selectItem(1);
-		assertThat(selectedRunText()).contains("Cautious");
+		FrameFixture criticalWindow = WindowFinder.findFrame("criticalPointAnalysisFrame").using(this.window.robot());
+		criticalWindow.requireVisible();
+		assertThat(criticalWindow.target().getTitle()).contains("Scenario - Random", "[Random]");
 
-		this.window.table("accessRankingTable").selectRows(0);
-		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("ACCESS PLACE: A1");
+		criticalWindow.comboBox("criticalRunSelector").requireItemCount(2);
+		criticalWindow.comboBox("criticalRunSelector").selectItem(1);
+		assertThat(selectedRunText(criticalWindow)).contains("Cautious");
+		assertThat(criticalWindow.target().getTitle()).contains("Cautious");
 
-		this.window.tabbedPane("criticalRankingsTabs").selectTab(1);
-		this.window.table("stepRankingTable").requireRowCount(2);
-		this.window.table("stepRankingTable").selectRows(0);
-		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("ATTACK STEP:");
+		criticalWindow.table("accessRankingTable").selectRows(0);
+		assertThat(criticalWindow.textBox("criticalDetailsArea").text()).contains("ACCESS PLACE: A1");
 
-		this.window.tabbedPane("criticalRankingsTabs").selectTab(2);
-		this.window.table("goalRankingTable").requireRowCount(2);
-		this.window.table("goalRankingTable").selectRows(0);
-		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("GOAL TARGET:");
+		criticalWindow.tabbedPane("criticalRankingsTabs").selectTab(1);
+		criticalWindow.table("stepRankingTable").requireRowCount(2);
+		criticalWindow.table("stepRankingTable").selectRows(0);
+		assertThat(criticalWindow.textBox("criticalDetailsArea").text()).contains("ATTACK STEP:");
 
-		this.window.checkBox("highlightStepsCheckBox").uncheck();
-		assertThat(criticalGraphStepStyles()).containsOnly(CriticalPointAnalysisPanel.STYLE_STEP_NEUTRAL);
+		criticalWindow.tabbedPane("criticalRankingsTabs").selectTab(2);
+		criticalWindow.table("goalRankingTable").requireRowCount(2);
+		criticalWindow.table("goalRankingTable").selectRows(0);
+		assertThat(criticalWindow.textBox("criticalDetailsArea").text()).contains("GOAL TARGET:");
 
-		this.window.checkBox("highlightStepsCheckBox").check();
-		assertThat(criticalGraphStepStyles()).doesNotContain(CriticalPointAnalysisPanel.STYLE_STEP_NEUTRAL);
+		criticalWindow.checkBox("highlightStepsCheckBox").uncheck();
+		assertThat(criticalGraphStepStyles(criticalWindow)).containsOnly(CriticalPointAnalysisPanel.STYLE_STEP_NEUTRAL);
+
+		criticalWindow.checkBox("highlightStepsCheckBox").check();
+		assertThat(criticalGraphStepStyles(criticalWindow)).doesNotContain(CriticalPointAnalysisPanel.STYLE_STEP_NEUTRAL);
+
+		criticalWindow.close();
+		criticalWindow.requireNotVisible();
 	}
 
 	@Test
@@ -387,6 +388,7 @@ public class ScenarioComparisonViewerTest {
 		this.window.list("scenarioList").requireItemCount(0);
 		this.window.table("comparisonTable").requireRowCount(0);
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 		assertThat(this.window.label("statusBar").text()).contains("No scenario XML files found");
 
 		this.window.button("selectAllScenariosButton").click();
@@ -471,11 +473,33 @@ public class ScenarioComparisonViewerTest {
 		this.window.tabbedPane("chartsTabbedPane").selectTab(1);
 		this.window.tabbedPane("chartsTabbedPane").requireSelectedTab(Index.atIndex(1));
 
+		this.window.tabbedPane("chartsTabbedPane").selectTab(3);
+		this.window.tabbedPane("chartsTabbedPane").requireSelectedTab(Index.atIndex(3));
+
 		this.window.tabbedPane("chartsTabbedPane").selectTab(4);
 		this.window.tabbedPane("chartsTabbedPane").requireSelectedTab(Index.atIndex(4));
+	}
 
-		this.window.tabbedPane("chartsTabbedPane").selectTab(5);
-		this.window.tabbedPane("chartsTabbedPane").requireSelectedTab(Index.atIndex(5));
+	@Test
+	public void testDetectionBreakdownTabSwitchesRunsAndTogglesStackedAreaMode() {
+		this.window.list("scenarioList").clickItem(2);
+		this.window.button("runAnalysisButton").click();
+		this.window.tabbedPane("chartsTabbedPane").selectTab(4);
+
+		this.window.comboBox("detectionBreakdownRunSelector").requireItemCount(2);
+		this.window.checkBox("detectionBreakdownStackedCheckBox").requireSelected();
+		String firstSummary = this.window.label("detectionBreakdownSummaryLabel").text();
+		assertThat(firstSummary).contains("Total P(Det):", "Vertex:", "Ongoing:", "Failure:");
+
+		this.window.comboBox("detectionBreakdownRunSelector").selectItem(1);
+		String secondSummary = this.window.label("detectionBreakdownSummaryLabel").text();
+		assertThat(secondSummary).contains("Total P(Det):");
+		assertThat(secondSummary).isNotEqualTo(firstSummary);
+
+		this.window.checkBox("detectionBreakdownStackedCheckBox").uncheck();
+		this.window.checkBox("detectionBreakdownStackedCheckBox").requireNotSelected();
+		this.window.checkBox("detectionBreakdownStackedCheckBox").check();
+		this.window.checkBox("detectionBreakdownStackedCheckBox").requireSelected();
 	}
 
 	@Test
@@ -488,6 +512,7 @@ public class ScenarioComparisonViewerTest {
 		FrameFixture petriNetWindow = WindowFinder.findFrame("petriNetViewerFrame").using(this.window.robot());
 		petriNetWindow.requireVisible();
 		assertThat(petriNetWindow.target().getTitle()).contains("Scenario - Greedy", "[Greedy]");
+		petriNetWindow.comboBox("petriNetScenarioSelector").requireItemCount(1);
 		petriNetWindow.label("subNetTitleLabel").requireText(Pattern.compile("^Step Sub-Net:.*"));
 		petriNetWindow.close();
 		petriNetWindow.requireNotVisible();
@@ -501,6 +526,22 @@ public class ScenarioComparisonViewerTest {
 		overriddenWindow.requireVisible();
 		assertThat(overriddenWindow.target().getTitle()).contains("Scenario - Greedy", "[Cautious]");
 		overriddenWindow.close();
+	}
+
+	@Test
+	public void testOpenPetriNetButtonPopulatesScenarioSelectorForMultipleSelectedScenarios() {
+		this.window.list("scenarioList").clickItem(2);
+		this.window.button("openPetriNetButton").click();
+
+		FrameFixture petriNetWindow = WindowFinder.findFrame("petriNetViewerFrame").using(this.window.robot());
+		petriNetWindow.requireVisible();
+		petriNetWindow.comboBox("petriNetScenarioSelector").requireItemCount(2);
+		assertThat(petriNetWindow.target().getTitle()).contains("Scenario - Random", "[Random]");
+
+		petriNetWindow.comboBox("petriNetScenarioSelector").selectItem(1);
+		assertThat(petriNetWindow.target().getTitle()).contains("Scenario - Cautious", "[Cautious]");
+
+		petriNetWindow.close();
 	}
 
 	@Test
@@ -568,8 +609,8 @@ public class ScenarioComparisonViewerTest {
 		return indexHolder[0];
 	}
 
-	private String selectedRunText() {
-		if (!(this.window.robot().finder().findByName("criticalRunSelector") instanceof JComboBox<?> combo)) {
+	private String selectedRunText(FrameFixture targetWindow) {
+		if (!(targetWindow.robot().finder().findByName("criticalRunSelector") instanceof JComboBox<?> combo)) {
 			throw new AssertionError("criticalRunSelector not found");
 		}
 		String[] textHolder = new String[1];
@@ -580,8 +621,8 @@ public class ScenarioComparisonViewerTest {
 		return textHolder[0];
 	}
 
-	private List<String> criticalGraphStepStyles() {
-		if (!(this.window.robot().finder().findByName("criticalGraphComponent") instanceof mxGraphComponent comp)) {
+	private List<String> criticalGraphStepStyles(FrameFixture targetWindow) {
+		if (!(targetWindow.robot().finder().findByName("criticalGraphComponent") instanceof mxGraphComponent comp)) {
 			throw new AssertionError("criticalGraphComponent not found");
 		}
 		List<String> styles = new ArrayList<>();

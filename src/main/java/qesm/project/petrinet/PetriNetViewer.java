@@ -6,7 +6,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.EventQueue;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Frame;
@@ -32,10 +31,11 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -43,6 +43,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import org.oristool.models.pn.PostUpdater;
@@ -71,6 +72,7 @@ import com.mxgraph.view.mxCellState;
 import com.mxgraph.view.mxGraph;
 import com.mxgraph.view.mxStylesheet;
 
+import qesm.project.common.UiTheme;
 import qesm.project.graph.vertex.Access;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Knowledge;
@@ -131,11 +133,12 @@ public class PetriNetViewer extends JPanel {
 		mxGraphics2DCanvas.putShape(SHAPE_PETRI_PLACE, new PetriPlaceShape());
 	}
 
-	private final AttackScenarioPetriNet scenarioPetriNet;
-	private final Set<Place> vertexPlaceSet;
-	private final Map<Place, Vertex> vertexByPlace;
-	private final Set<Place> detectionPlaceSet;
-	private final Set<String> goalPlaceNames;
+	private final List<AttackScenarioPetriNet> availablePetriNets;
+	private AttackScenarioPetriNet scenarioPetriNet;
+	private final Set<Place> vertexPlaceSet = new LinkedHashSet<>();
+	private final Map<Place, Vertex> vertexByPlace = new LinkedHashMap<>();
+	private final Set<Place> detectionPlaceSet = new LinkedHashSet<>();
+	private final Set<String> goalPlaceNames = new LinkedHashSet<>();
 
 	private final List<StepSubNet> stepSubNets = new ArrayList<>();
 	private final Map<Place, VertexDetectionSubNet> detectionByVertex = new LinkedHashMap<>();
@@ -147,6 +150,7 @@ public class PetriNetViewer extends JPanel {
 	private boolean showVertexDetections = false;
 	private int currentOrientation = SwingConstants.WEST;
 	private StepSubNet selectedStep;
+	private boolean updatingSelector = false;
 
 	private final mxGraph mainGraph;
 	private final mxGraphComponent mainComponent;
@@ -160,25 +164,40 @@ public class PetriNetViewer extends JPanel {
 	private final Map<Object, Transition> subTransitionByCell = new HashMap<>();
 	private final Map<Object, StepSubNet> subStepByMacroCell = new HashMap<>();
 
+	private final JComboBox<PetriNetOption> scenarioSelector = new JComboBox<>();
 	private final JLabel subNetTitleLabel = new JLabel("Sub-Network");
 	private final JButton expandStepButton;
 	private final JTextArea detailsArea;
 	private final JLabel statusBar = new JLabel();
 
 	/**
-	 * Builds a hierarchical Petri net viewer panel for the given scenario net.
+	 * Builds a hierarchical Petri net viewer panel for a single scenario net.
 	 *
 	 * @param scenarioPetriNet the mapped scenario Petri net to render
 	 */
 	public PetriNetViewer(AttackScenarioPetriNet scenarioPetriNet) {
-		super(new BorderLayout(8, 8));
-		this.scenarioPetriNet = Objects.requireNonNull(scenarioPetriNet, "scenarioPetriNet must not be null");
-		this.vertexPlaceSet = new LinkedHashSet<>(scenarioPetriNet.getVertexPlaces().values());
-		this.vertexByPlace = mapVertexByPlace(scenarioPetriNet);
-		this.detectionPlaceSet = new LinkedHashSet<>(scenarioPetriNet.getDetectionPlaces());
-		this.goalPlaceNames = extractGoalPlaceNames(scenarioPetriNet.getGoalCondition(), this.vertexPlaceSet);
+		this(List.of(Objects.requireNonNull(scenarioPetriNet, "scenarioPetriNet must not be null")));
+	}
 
-		extractTopology();
+	/**
+	 * Builds a hierarchical Petri net viewer panel with a scenario selector populated from
+	 * {@code scenarioPetriNets}.
+	 *
+	 * @param scenarioPetriNets non-empty list of mapped scenario Petri nets to switch between
+	 */
+	public PetriNetViewer(List<AttackScenarioPetriNet> scenarioPetriNets) {
+		super(new BorderLayout(0, 0));
+		setBackground(UiTheme.BG_APP);
+		Objects.requireNonNull(scenarioPetriNets, "scenarioPetriNets must not be null");
+		if (scenarioPetriNets.isEmpty()) {
+			throw new IllegalArgumentException("scenarioPetriNets must not be empty");
+		}
+		List<AttackScenarioPetriNet> validated = new ArrayList<>(scenarioPetriNets.size());
+		for (AttackScenarioPetriNet net : scenarioPetriNets) {
+			validated.add(Objects.requireNonNull(net, "scenarioPetriNets must not contain null entries"));
+		}
+		this.availablePetriNets = List.copyOf(validated);
+		this.scenarioPetriNet = this.availablePetriNets.get(0);
 
 		this.mainGraph = createReadOnlyGraph();
 		this.subNetGraph = createReadOnlyGraph();
@@ -193,17 +212,94 @@ public class PetriNetViewer extends JPanel {
 		this.detailsArea = createDetailsArea();
 		this.detailsArea.setName("detailsArea");
 		this.statusBar.setName("statusBar");
-		this.expandStepButton = createButton("expandStepButton", "Expand / Collapse Step", this::toggleSelectedStepExpanded);
+		UiTheme.styleStatusBar(this.statusBar);
+		this.expandStepButton = UiTheme.createButton(
+			"expandStepButton",
+			"Expand / Collapse Step",
+			UiTheme.ButtonVariant.ACCENT_PETRI,
+			this::toggleSelectedStepExpanded
+		);
+		configureScenarioSelector();
 
-		rebuildMainGraph();
+		loadPetriNet(this.scenarioPetriNet);
 		installMainMouseListener();
 		installSubNetMouseListener();
 
-		add(createToolbar(), BorderLayout.NORTH);
-		add(createMainSplitPane(), BorderLayout.CENTER);
-		add(this.statusBar, BorderLayout.SOUTH);
+		JPanel contentWrapper = new JPanel(new BorderLayout());
+		contentWrapper.setOpaque(false);
+		contentWrapper.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		contentWrapper.add(createMainSplitPane(), BorderLayout.CENTER);
 
+		add(createToolbar(), BorderLayout.NORTH);
+		add(contentWrapper, BorderLayout.CENTER);
+		add(this.statusBar, BorderLayout.SOUTH);
+	}
+
+	/**
+	 * Formats a descriptive window title for the given mapped scenario Petri net.
+	 *
+	 * @param petriNet the displayed scenario Petri net
+	 * @return formatted frame title
+	 */
+	public static String frameTitleFor(AttackScenarioPetriNet petriNet) {
+		Objects.requireNonNull(petriNet, "petriNet must not be null");
+		return "Petri Net Viewer - "
+			+ petriNet.getScenario().getName()
+			+ " [" + petriNet.getScenario().getStrategy().getClass().getSimpleName() + "]";
+	}
+
+	private void configureScenarioSelector() {
+		this.scenarioSelector.setName("petriNetScenarioSelector");
+		UiTheme.styleComboBox(this.scenarioSelector, 300);
+		this.updatingSelector = true;
+		try {
+			DefaultComboBoxModel<PetriNetOption> model = new DefaultComboBoxModel<>();
+			for (AttackScenarioPetriNet net : this.availablePetriNets) {
+				model.addElement(new PetriNetOption(net));
+			}
+			this.scenarioSelector.setModel(model);
+			this.scenarioSelector.setSelectedIndex(0);
+		} finally {
+			this.updatingSelector = false;
+		}
+		this.scenarioSelector.addActionListener(_ -> {
+			if (this.updatingSelector) {
+				return;
+			}
+			Object item = this.scenarioSelector.getSelectedItem();
+			if (item instanceof PetriNetOption option) {
+				loadPetriNet(option.petriNet());
+			}
+		});
+	}
+
+	private void loadPetriNet(AttackScenarioPetriNet nextNet) {
+		this.scenarioPetriNet = nextNet;
+		this.vertexPlaceSet.clear();
+		this.vertexPlaceSet.addAll(nextNet.getVertexPlaces().values());
+		this.vertexByPlace.clear();
+		this.vertexByPlace.putAll(mapVertexByPlace(nextNet));
+		this.detectionPlaceSet.clear();
+		this.detectionPlaceSet.addAll(nextNet.getDetectionPlaces());
+		this.goalPlaceNames.clear();
+		this.goalPlaceNames.addAll(extractGoalPlaceNames(nextNet.getGoalCondition(), this.vertexPlaceSet));
+
+		this.stepSubNets.clear();
+		this.detectionByVertex.clear();
+		this.stepByInternalPlace.clear();
+		this.stepByInternalTransition.clear();
+		this.expandedSteps.clear();
+		this.selectedStep = null;
+
+		extractTopology();
+		rebuildMainGraph();
+		clearSubNetGraph();
 		selectInitialStepOrOverview();
+
+		if (SwingUtilities.getWindowAncestor(this) instanceof JFrame frame) {
+			frame.setTitle(frameTitleFor(nextNet));
+		}
+		EventQueue.invokeLater(this::resetZoom);
 	}
 
 	/**
@@ -515,6 +611,8 @@ public class PetriNetViewer extends JPanel {
 
 	private static mxGraphComponent createGraphComponent(mxGraph g) {
 		mxGraphComponent component = new mxGraphComponent(g);
+		component.setBorder(BorderFactory.createEmptyBorder());
+		component.getViewport().setBackground(UiTheme.BG_SURFACE);
 		component.setConnectable(false);
 		component.setPanning(true);
 		component.setAntiAlias(true);
@@ -649,6 +747,20 @@ public class PetriNetViewer extends JPanel {
 		} else {
 			expandStepButton.setEnabled(false);
 			showOverviewDetails();
+		}
+	}
+
+	private void clearSubNetGraph() {
+		subPlaceByCell.clear();
+		subTransitionByCell.clear();
+		subStepByMacroCell.clear();
+		subNetTitleLabel.setText("Sub-Network");
+		Object parent = subNetGraph.getDefaultParent();
+		subNetGraph.getModel().beginUpdate();
+		try {
+			subNetGraph.removeCells(subNetGraph.getChildCells(parent));
+		} finally {
+			subNetGraph.getModel().endUpdate();
 		}
 	}
 
@@ -923,21 +1035,24 @@ public class PetriNetViewer extends JPanel {
 	// ---------------------------------------------------------------- UI layout & controls
 
 	private JPanel createToolbar() {
-		JPanel container = new JPanel();
-		container.setLayout(new BoxLayout(container, BoxLayout.Y_AXIS));
-		container.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
+		JPanel container = UiTheme.createToolbarPanel();
 
-		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-		controls.add(createButton("horizontalLayoutButton", "Horizontal Layout", () -> setLayoutOrientation(SwingConstants.WEST)));
-		controls.add(createButton("verticalLayoutButton", "Vertical Layout", () -> setLayoutOrientation(SwingConstants.NORTH)));
-		controls.add(createButton("collapseAllButton", "Collapse All Steps", this::collapseAllSteps));
-		controls.add(createButton("expandAllButton", "Expand All Steps", this::expandAllSteps));
-		controls.add(expandStepButton);
-		controls.add(createCheckBox("showAttackerIdleCheckBox", "Show AttackerIdle", showAttackerIdle, selected -> setShowAttackerIdle(selected)));
-		controls.add(createCheckBox("showVertexDetectionsCheckBox", "Show Vertex Detections", showVertexDetections, selected -> setShowVertexDetections(selected)));
-		controls.add(createButton("resetZoomButton", "Reset Zoom", this::resetZoom));
+		JPanel scenarioRow = UiTheme.createToolbarRow(8);
+		scenarioRow.add(new JLabel("Scenario:"));
+		scenarioRow.add(scenarioSelector);
+		scenarioRow.add(UiTheme.createToolbarSeparator());
+		scenarioRow.add(UiTheme.createCompactButton("collapseAllButton", "Collapse All Steps", UiTheme.ButtonVariant.SECONDARY, this::collapseAllSteps));
+		scenarioRow.add(UiTheme.createCompactButton("expandAllButton", "Expand All Steps", UiTheme.ButtonVariant.SECONDARY, this::expandAllSteps));
+		scenarioRow.add(expandStepButton);
 
-		JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+		JPanel viewRow = UiTheme.createToolbarRow(8);
+		viewRow.add(UiTheme.createCompactButton("horizontalLayoutButton", "Horizontal Layout", UiTheme.ButtonVariant.SECONDARY, () -> setLayoutOrientation(SwingConstants.WEST)));
+		viewRow.add(UiTheme.createCompactButton("verticalLayoutButton", "Vertical Layout", UiTheme.ButtonVariant.SECONDARY, () -> setLayoutOrientation(SwingConstants.NORTH)));
+		viewRow.add(createCheckBox("showAttackerIdleCheckBox", "Show AttackerIdle", showAttackerIdle, selected -> setShowAttackerIdle(selected)));
+		viewRow.add(createCheckBox("showVertexDetectionsCheckBox", "Show Vertex Detections", showVertexDetections, selected -> setShowVertexDetections(selected)));
+		viewRow.add(UiTheme.createCompactButton("resetZoomButton", "Reset Zoom", UiTheme.ButtonVariant.SECONDARY, this::resetZoom));
+
+		JPanel legendRow = UiTheme.createToolbarRow(12);
 		legendRow.add(legendItem(
 			LegendSwatchIcon.stepBox(COLOR_STEP_FILL, COLOR_STEP_STROKE),
 			"Attack Step (click: sub-net, double-click: expand)"
@@ -967,83 +1082,85 @@ public class PetriNetViewer extends JPanel {
 			"Initial Marking (Token)"
 		));
 
-		container.add(controls);
+		container.add(scenarioRow);
+		container.add(viewRow);
 		container.add(legendRow);
 		return container;
 	}
 
 	private static JLabel legendItem(Icon icon, String text) {
 		JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
+		label.setForeground(UiTheme.TEXT_SECONDARY);
 		label.setIconTextGap(5);
 		return label;
-	}
-
-	private static JButton createButton(String name, String text, Runnable action) {
-		JButton button = new JButton(text);
-		button.setName(name);
-		button.addActionListener(_ -> action.run());
-		return button;
 	}
 
 	private static JCheckBox createCheckBox(String name, String text, boolean initial, Consumer<Boolean> onToggle) {
 		JCheckBox box = new JCheckBox(text, initial);
 		box.setName(name);
+		UiTheme.styleCheckBox(box);
 		box.addActionListener(_ -> onToggle.accept(Boolean.valueOf(box.isSelected())));
 		return box;
 	}
 
 	private JSplitPane createMainSplitPane() {
+		JPanel mainCard = UiTheme.createCard("Main Petri Net", mainComponent);
 		JPanel sidebar = createSidebar();
-		JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainComponent, sidebar);
+		JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, mainCard, sidebar);
 		splitPane.setResizeWeight(1.0);
-		splitPane.setOneTouchExpandable(true);
+		UiTheme.styleSplitPane(splitPane);
 		return splitPane;
 	}
 
 	private JPanel createSidebar() {
 		JPanel sidebar = new JPanel(new BorderLayout());
+		sidebar.setOpaque(false);
 		sidebar.setPreferredSize(new Dimension(470, 720));
-		sidebar.setBorder(BorderFactory.createEmptyBorder(2, 4, 4, 8));
 
-		JPanel subNetPanel = new JPanel(new BorderLayout(4, 4));
-		subNetPanel.setBorder(BorderFactory.createTitledBorder("Sub-Network View"));
-		JPanel subNetHeader = new JPanel(new BorderLayout(4, 0));
-		subNetHeader.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-		subNetHeader.add(subNetTitleLabel, BorderLayout.CENTER);
-		subNetHeader.add(createButton("fitSubNetButton", "Fit", () -> fitGraph(subNetComponent)), BorderLayout.EAST);
-		subNetPanel.add(subNetHeader, BorderLayout.NORTH);
-		subNetPanel.add(subNetComponent, BorderLayout.CENTER);
-		subNetPanel.setPreferredSize(new Dimension(460, 350));
+		JButton fitSubNetBtn = UiTheme.createCompactButton("fitSubNetButton", "Fit", UiTheme.ButtonVariant.SECONDARY, () -> fitGraph(subNetComponent));
+		JPanel subNetCard = UiTheme.createCard(subNetTitleLabel, fitSubNetBtn, subNetComponent);
+		subNetCard.setPreferredSize(new Dimension(460, 350));
 
 		JPanel detailsAndOutline = createDetailsAndOutlinePanel();
-		JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, subNetPanel, detailsAndOutline);
+		JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, subNetCard, detailsAndOutline);
 		verticalSplit.setResizeWeight(0.55);
-		verticalSplit.setOneTouchExpandable(true);
+		UiTheme.styleSplitPane(verticalSplit);
 
 		sidebar.add(verticalSplit, BorderLayout.CENTER);
 		return sidebar;
 	}
 
 	private JPanel createDetailsAndOutlinePanel() {
-		JPanel panel = new JPanel(new BorderLayout(4, 6));
-
-		JScrollPane detailsScroll = new JScrollPane(detailsArea);
-		detailsScroll.setBorder(BorderFactory.createTitledBorder("Selected Element"));
+		JPanel detailsCard = UiTheme.createCard(
+			"Selected Element",
+			UiTheme.styleScrollPane(new JScrollPane(detailsArea))
+		);
 
 		mxGraphOutline outline = new mxGraphOutline(mainComponent);
-		outline.setPreferredSize(new Dimension(450, 140));
-		outline.setBorder(BorderFactory.createTitledBorder("Main Graph Overview"));
+		outline.setPreferredSize(new Dimension(450, 130));
+		outline.setBorder(BorderFactory.createEmptyBorder());
+		outline.setBackground(UiTheme.BG_SURFACE);
 
-		JPanel bottomPanel = new JPanel(new BorderLayout(4, 4));
-		JPanel bottomButtons = new JPanel(new GridLayout(1, 3, 4, 4));
-		bottomButtons.add(createButton("zoomInButton", "Zoom In", mainComponent::zoomIn));
-		bottomButtons.add(createButton("zoomOutButton", "Zoom Out", mainComponent::zoomOut));
-		bottomButtons.add(createButton("fitMainGraphButton", "Fit", () -> fitGraph(mainComponent)));
-		bottomPanel.add(outline, BorderLayout.CENTER);
-		bottomPanel.add(bottomButtons, BorderLayout.SOUTH);
+		JPanel bottomButtons = new JPanel(new GridLayout(1, 3, 6, 0));
+		bottomButtons.setBackground(UiTheme.BG_HEADER);
+		bottomButtons.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(1, 0, 0, 0, UiTheme.BORDER_GRID),
+			BorderFactory.createEmptyBorder(6, 6, 6, 6)
+		));
+		bottomButtons.add(UiTheme.createCompactButton("zoomInButton", "Zoom In", UiTheme.ButtonVariant.SECONDARY, mainComponent::zoomIn));
+		bottomButtons.add(UiTheme.createCompactButton("zoomOutButton", "Zoom Out", UiTheme.ButtonVariant.SECONDARY, mainComponent::zoomOut));
+		bottomButtons.add(UiTheme.createCompactButton("fitMainGraphButton", "Fit", UiTheme.ButtonVariant.SECONDARY, () -> fitGraph(mainComponent)));
 
-		panel.add(detailsScroll, BorderLayout.CENTER);
-		panel.add(bottomPanel, BorderLayout.SOUTH);
+		JPanel outlineContent = new JPanel(new BorderLayout());
+		outlineContent.setBackground(UiTheme.BG_SURFACE);
+		outlineContent.add(outline, BorderLayout.CENTER);
+		outlineContent.add(bottomButtons, BorderLayout.SOUTH);
+		JPanel outlineCard = UiTheme.createCard("Main Graph Overview", outlineContent);
+
+		JPanel panel = new JPanel(new BorderLayout(0, 8));
+		panel.setOpaque(false);
+		panel.add(detailsCard, BorderLayout.CENTER);
+		panel.add(outlineCard, BorderLayout.SOUTH);
 		return panel;
 	}
 
@@ -1052,6 +1169,7 @@ public class PetriNetViewer extends JPanel {
 		area.setEditable(false);
 		area.setLineWrap(true);
 		area.setWrapStyleWord(true);
+		UiTheme.styleTextArea(area);
 		return area;
 	}
 
@@ -1406,7 +1524,6 @@ public class PetriNetViewer extends JPanel {
 		String layoutLabel = currentOrientation == SwingConstants.WEST
 			? "Horizontal (Left -> Right)"
 			: "Vertical (Top -> Bottom)";
-		statusBar.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
 		statusBar.setText(
 			"Layout: " + layoutLabel
 				+ "  |  Macro view: " + vertexPlaceSet.size() + " vertices, "
@@ -1601,6 +1718,14 @@ public class PetriNetViewer extends JPanel {
 		@Override
 		public int getIconHeight() {
 			return height;
+		}
+	}
+
+	private record PetriNetOption(AttackScenarioPetriNet petriNet) {
+		@Override
+		public String toString() {
+			return petriNet.getScenario().getName()
+				+ " [" + petriNet.getScenario().getStrategy().getClass().getSimpleName() + "]";
 		}
 	}
 

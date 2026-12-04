@@ -5,7 +5,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -27,12 +26,11 @@ import java.util.Set;
 import java.util.UUID;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.Icon;
-import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -42,6 +40,7 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 import org.oristool.petrinet.Place;
@@ -59,6 +58,7 @@ import com.mxgraph.view.mxStylesheet;
 
 import qesm.project.common.Distribution;
 import qesm.project.common.Exponential;
+import qesm.project.common.UiTheme;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.step.Outcome;
 import qesm.project.graph.step.Requirement;
@@ -147,8 +147,9 @@ public class CriticalPointAnalysisPanel extends JPanel {
 	 * Creates the visual Critical Point Analysis dashboard panel.
 	 */
 	public CriticalPointAnalysisPanel() {
-		super(new BorderLayout(8, 6));
+		super(new BorderLayout(0, 0));
 		setName("criticalPointAnalysisPanel");
+		setBackground(UiTheme.BG_APP);
 
 		this.graph = createReadOnlyGraph();
 		registerStyles(this.graph.getStylesheet());
@@ -158,8 +159,13 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		configureControls();
 		installGraphInteractions();
 
+		JPanel contentWrapper = new JPanel(new BorderLayout());
+		contentWrapper.setOpaque(false);
+		contentWrapper.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		contentWrapper.add(createMainContent(), BorderLayout.CENTER);
+
 		add(createTopBar(), BorderLayout.NORTH);
-		add(createMainContent(), BorderLayout.CENTER);
+		add(contentWrapper, BorderLayout.CENTER);
 
 		clear("Run an analysis to inspect critical points.");
 	}
@@ -255,6 +261,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 
 	private void configureControls() {
 		this.runSelector.setName("criticalRunSelector");
+		UiTheme.styleComboBox(this.runSelector, 280);
 		this.runSelector.addActionListener(_ -> {
 			if (this.updatingControls) {
 				return;
@@ -266,6 +273,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		});
 
 		this.highlightStepsCheckBox.setName("highlightStepsCheckBox");
+		UiTheme.styleCheckBox(this.highlightStepsCheckBox);
 		this.highlightStepsCheckBox.addActionListener(_ -> {
 			if (!this.updatingControls && this.currentResult != null) {
 				renderGraphForCurrentResult();
@@ -273,15 +281,16 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		});
 
 		this.summaryLabel.setName("criticalSummaryLabel");
-		this.summaryLabel.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createTitledBorder("Defense Priority Overview"),
-			BorderFactory.createEmptyBorder(4, 8, 6, 8)
-		));
+		this.summaryLabel.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
 
 		this.rankingsTabs.setName("criticalRankingsTabs");
-		this.rankingsTabs.addTab("Access Places", new JScrollPane(this.accessTable));
-		this.rankingsTabs.addTab("Attack Steps", new JScrollPane(this.stepTable));
-		this.rankingsTabs.addTab("Goals", new JScrollPane(this.goalTable));
+		this.rankingsTabs.addTab("Access Places", UiTheme.styleScrollPane(new JScrollPane(this.accessTable)));
+		this.rankingsTabs.addTab("Attack Steps", UiTheme.styleScrollPane(new JScrollPane(this.stepTable)));
+		this.rankingsTabs.addTab("Goals", UiTheme.styleScrollPane(new JScrollPane(this.goalTable)));
+
+		applyColumnWidths(this.accessTable, new int[] { 70, 65, 85, 65, 95, 65 });
+		applyColumnWidths(this.stepTable, new int[] { 175, 75, 95, 75 });
+		applyColumnWidths(this.goalTable, new int[] { 145, 70, 90, 95 });
 
 		this.accessTable.getSelectionModel().addListSelectionListener(e -> {
 			if (!e.getValueIsAdjusting() && !this.updatingControls) {
@@ -315,22 +324,20 @@ public class CriticalPointAnalysisPanel extends JPanel {
 	}
 
 	private JPanel createTopBar() {
-		JPanel container = new JPanel();
-		container.setLayout(new BoxLayout(container, BoxLayout.Y_AXIS));
-		container.setBorder(BorderFactory.createEmptyBorder(2, 6, 0, 6));
+		JPanel container = UiTheme.createToolbarPanel();
 
-		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+		JPanel controls = UiTheme.createToolbarRow(8);
 		controls.add(new JLabel("Run:"));
-		this.runSelector.setPreferredSize(new Dimension(280, 26));
 		controls.add(this.runSelector);
 		controls.add(this.highlightStepsCheckBox);
-		controls.add(createButton("criticalHorizontalButton", "Horizontal", () -> setOrientation(SwingConstants.WEST)));
-		controls.add(createButton("criticalVerticalButton", "Vertical", () -> setOrientation(SwingConstants.NORTH)));
-		controls.add(createButton("criticalZoomInButton", "Zoom In", this.graphComponent::zoomIn));
-		controls.add(createButton("criticalZoomOutButton", "Zoom Out", this.graphComponent::zoomOut));
-		controls.add(createButton("criticalFitButton", "Fit", this::fitGraph));
+		controls.add(UiTheme.createToolbarSeparator());
+		controls.add(UiTheme.createCompactButton("criticalHorizontalButton", "Horizontal", UiTheme.ButtonVariant.SECONDARY, () -> setOrientation(SwingConstants.WEST)));
+		controls.add(UiTheme.createCompactButton("criticalVerticalButton", "Vertical", UiTheme.ButtonVariant.SECONDARY, () -> setOrientation(SwingConstants.NORTH)));
+		controls.add(UiTheme.createCompactButton("criticalZoomInButton", "Zoom In", UiTheme.ButtonVariant.SECONDARY, this.graphComponent::zoomIn));
+		controls.add(UiTheme.createCompactButton("criticalZoomOutButton", "Zoom Out", UiTheme.ButtonVariant.SECONDARY, this.graphComponent::zoomOut));
+		controls.add(UiTheme.createCompactButton("criticalFitButton", "Fit", UiTheme.ButtonVariant.SECONDARY, this::fitGraph));
 
-		JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+		JPanel legend = UiTheme.createToolbarRow(12);
 		legend.add(legendItem(LegendSwatchIcon.circle(TIER_FILLS[0], TIER_STROKES[0], false, false, false), "Inactive"));
 		legend.add(legendItem(LegendSwatchIcon.circle(TIER_FILLS[1], TIER_STROKES[1], false, false, false), "Low"));
 		legend.add(legendItem(LegendSwatchIcon.circle(TIER_FILLS[2], TIER_STROKES[2], false, false, false), "Medium"));
@@ -347,30 +354,37 @@ public class CriticalPointAnalysisPanel extends JPanel {
 	}
 
 	private JSplitPane createMainContent() {
-		JPanel graphPanel = new JPanel(new BorderLayout());
-		graphPanel.setBorder(BorderFactory.createTitledBorder("Attack Graph Criticality Heat Map"));
-		graphPanel.add(this.graphComponent, BorderLayout.CENTER);
+		JPanel graphCard = UiTheme.createCard("Attack Graph Criticality Heat Map", this.graphComponent);
 
 		JPanel sidebar = createSidebar();
-		JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, graphPanel, sidebar);
+		JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, graphCard, sidebar);
 		splitPane.setResizeWeight(0.64);
-		splitPane.setOneTouchExpandable(true);
+		UiTheme.styleSplitPane(splitPane);
 		return splitPane;
 	}
 
 	private JPanel createSidebar() {
-		JPanel sidebar = new JPanel(new BorderLayout(4, 6));
-		sidebar.setPreferredSize(new Dimension(450, 560));
+		JPanel sidebar = new JPanel(new BorderLayout(0, 8));
+		sidebar.setOpaque(false);
+		sidebar.setPreferredSize(new Dimension(455, 560));
 
-		JScrollPane detailsScroll = new JScrollPane(this.detailsArea);
-		detailsScroll.setBorder(BorderFactory.createTitledBorder("Selected Node Defense Info"));
-		detailsScroll.setPreferredSize(new Dimension(440, 145));
+		JPanel summaryContent = new JPanel(new BorderLayout());
+		summaryContent.setBackground(UiTheme.BG_SURFACE);
+		summaryContent.add(this.summaryLabel, BorderLayout.CENTER);
+		JPanel summaryCard = UiTheme.createCard("Defense Priority Overview", summaryContent);
 
-		JSplitPane middleBottomSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, this.rankingsTabs, detailsScroll);
+		JPanel rankingsCard = UiTheme.createCard("Ranked Critical Points", this.rankingsTabs);
+		JPanel detailsCard = UiTheme.createCard(
+			"Selected Node Defense Info",
+			UiTheme.styleScrollPane(new JScrollPane(this.detailsArea))
+		);
+		detailsCard.setPreferredSize(new Dimension(445, 155));
+
+		JSplitPane middleBottomSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, rankingsCard, detailsCard);
 		middleBottomSplit.setResizeWeight(0.65);
-		middleBottomSplit.setOneTouchExpandable(true);
+		UiTheme.styleSplitPane(middleBottomSplit);
 
-		sidebar.add(this.summaryLabel, BorderLayout.NORTH);
+		sidebar.add(summaryCard, BorderLayout.NORTH);
 		sidebar.add(middleBottomSplit, BorderLayout.CENTER);
 		return sidebar;
 	}
@@ -415,6 +429,16 @@ public class CriticalPointAnalysisPanel extends JPanel {
 
 	// ---------------------------------------------------------------- metrics & rendering
 
+	/**
+	 * Formats a descriptive window title for the given analyzed result.
+	 *
+	 * @param result the displayed analysis result
+	 * @return formatted frame title
+	 */
+	public static String frameTitleFor(ScenarioAnalysisResult result) {
+		return "Critical Point Analysis - " + result.getScenario().getName() + " [" + result.getStrategyName() + "]";
+	}
+
 	private void displayResult(ScenarioAnalysisResult result) {
 		this.currentResult = result;
 		computeAllMetrics(result);
@@ -422,6 +446,9 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		updateSummaryBanner(result);
 		renderGraphForCurrentResult();
 		showDefaultRecommendationOrOverview();
+		if (SwingUtilities.getWindowAncestor(this) instanceof JFrame frame) {
+			frame.setTitle(frameTitleFor(result));
+		}
 	}
 
 	private void computeAllMetrics(ScenarioAnalysisResult result) {
@@ -1043,6 +1070,8 @@ public class CriticalPointAnalysisPanel extends JPanel {
 
 	private static mxGraphComponent createGraphComponent(mxGraph g) {
 		mxGraphComponent component = new mxGraphComponent(g);
+		component.setBorder(BorderFactory.createEmptyBorder());
+		component.getViewport().setBackground(UiTheme.BG_SURFACE);
 		component.setConnectable(false);
 		component.setPanning(true);
 		component.setAntiAlias(true);
@@ -1070,9 +1099,14 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		JTable table = new JTable(model);
 		table.setName(name);
 		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		table.setFillsViewportHeight(true);
-		table.getTableHeader().setReorderingAllowed(false);
+		UiTheme.styleTable(table);
 		return table;
+	}
+
+	private static void applyColumnWidths(JTable table, int[] preferredWidths) {
+		for (int i = 0; i < preferredWidths.length && i < table.getColumnModel().getColumnCount(); i++) {
+			table.getColumnModel().getColumn(i).setPreferredWidth(preferredWidths[i]);
+		}
 	}
 
 	private static JTextArea createDetailsArea() {
@@ -1080,19 +1114,13 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		area.setEditable(false);
 		area.setLineWrap(true);
 		area.setWrapStyleWord(true);
-		area.setFont(area.getFont().deriveFont(12f));
+		UiTheme.styleTextArea(area);
 		return area;
-	}
-
-	private static JButton createButton(String name, String text, Runnable action) {
-		JButton button = new JButton(text);
-		button.setName(name);
-		button.addActionListener(_ -> action.run());
-		return button;
 	}
 
 	private static JLabel legendItem(Icon icon, String text) {
 		JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
+		label.setForeground(UiTheme.TEXT_SECONDARY);
 		label.setIconTextGap(4);
 		return label;
 	}
