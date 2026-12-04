@@ -67,6 +67,7 @@ import org.jfree.data.xy.XYDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import qesm.project.common.GoalCombination;
 import qesm.project.common.UiTheme;
@@ -116,6 +117,10 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private record TargetScenarioEntry(AttackScenario scenario, PetriNetCacheKey cacheKey) {}
 
+	private record AnalysisCacheKey(PetriNetCacheKey scenarioKey, double timeBound, double timeStep) {}
+
+	private record TimeParams(double timeBound, double timeStep) {}
+
 	private record BreakdownRunOption(ScenarioAnalysisResult result) {
 		@Override
 		public String toString() {
@@ -164,6 +169,7 @@ public class ScenarioComparisonViewer extends JPanel {
 	private boolean showingSelectionWarning = false;
 
 	private final Map<PetriNetCacheKey, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
+	private final Map<AnalysisCacheKey, ScenarioAnalysisResult> cachedAnalysisResults = new LinkedHashMap<>();
 
 	private final JTextField folderPathField = new JTextField(26);
 	private final JTextField timeBoundField = new JTextField(6);
@@ -197,7 +203,6 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final JLabel detectionBreakdownSummaryLabel = new JLabel();
 	private boolean updatingBreakdownSelector = false;
 	private JFreeChart detectionBreakdownChart;
-	private List<ScenarioAnalysisResult> lastAnalysisResults = List.of();
 
 	private final List<JFreeChart> charts;
 
@@ -256,8 +261,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.timeStepField.setName("timeStepField");
 		this.timeStepField.setText(Double.toString(AttackScenarioAnalyzer.DEFAULT_TIME_STEP));
 		UiTheme.styleTextField(this.timeStepField);
-
-		this.openCriticalPointButton.setEnabled(false);
 
 		this.statusBar.setName("statusBar");
 		UiTheme.styleStatusBar(this.statusBar);
@@ -657,6 +660,7 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.previousSelectedStrategies.clear();
 			this.manuallySelectedStrategies.clear();
 			this.cachedPetriNets.clear();
+			this.cachedAnalysisResults.clear();
 			for (AttackScenario scenario : scenarios) {
 				this.scenarioListModel.addElement(scenario);
 				ensureStrategyRegistered(scenario.getStrategy().getClass());
@@ -685,6 +689,7 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.previousSelectedStrategies.clear();
 			this.manuallySelectedStrategies.clear();
 			this.cachedPetriNets.clear();
+			this.cachedAnalysisResults.clear();
 			for (Class<? extends AttackStrategy> strategy : strategies) {
 				this.strategyListModel.addElement(strategy);
 			}
@@ -831,7 +836,9 @@ public class ScenarioComparisonViewer extends JPanel {
 		boolean noScenarioSelected = this.scenarioList.isSelectionEmpty();
 		boolean noStrategySelected = this.strategyList.isSelectionEmpty();
 
-		this.openPetriNetButton.setEnabled(!noScenariosLoaded && !noScenarioSelected && !noStrategySelected);
+		boolean hasValidSelection = !noScenariosLoaded && !noScenarioSelected && !noStrategySelected;
+		this.openPetriNetButton.setEnabled(hasValidSelection);
+		this.openCriticalPointButton.setEnabled(hasValidSelection);
 
 		if (noScenariosLoaded) {
 			return;
@@ -882,22 +889,12 @@ public class ScenarioComparisonViewer extends JPanel {
 			return;
 		}
 
-		double timeBound;
-		double timeStep;
-		try {
-			timeBound = Double.parseDouble(this.timeBoundField.getText().trim());
-			timeStep = Double.parseDouble(this.timeStepField.getText().trim());
-		} catch (NumberFormatException ex) {
-			this.showingSelectionWarning = false;
-			this.statusBar.setText("Invalid numeric timeBound or timeStep.");
+		TimeParams params = parseTimeParameters();
+		if (params == null) {
 			return;
 		}
-
-		if (!Double.isFinite(timeBound) || timeBound <= 0.0 || !Double.isFinite(timeStep) || timeStep <= 0.0 || timeStep > timeBound) {
-			this.showingSelectionWarning = false;
-			this.statusBar.setText("Invalid parameters: require 0 < timeStep <= timeBound.");
-			return;
-		}
+		double timeBound = params.timeBound();
+		double timeStep = params.timeStep();
 
 		List<AttackScenario> analysisList;
 		List<PetriNetCacheKey> cacheKeys;
@@ -922,6 +919,27 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.showingSelectionWarning = false;
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 		}
+	}
+
+	private @Nullable TimeParams parseTimeParameters() {
+		double timeBound;
+		double timeStep;
+		try {
+			timeBound = Double.parseDouble(this.timeBoundField.getText().trim());
+			timeStep = Double.parseDouble(this.timeStepField.getText().trim());
+		} catch (NumberFormatException ex) {
+			this.showingSelectionWarning = false;
+			this.statusBar.setText("Invalid numeric timeBound or timeStep.");
+			return null;
+		}
+
+		if (!Double.isFinite(timeBound) || timeBound <= 0.0 || !Double.isFinite(timeStep) || timeStep <= 0.0 || timeStep > timeBound) {
+			this.showingSelectionWarning = false;
+			this.statusBar.setText("Invalid parameters: require 0 < timeStep <= timeBound.");
+			return null;
+		}
+
+		return new TimeParams(timeBound, timeStep);
 	}
 
 	private List<TargetScenarioEntry> buildSelectedTargetScenarios(
@@ -990,6 +1008,10 @@ public class ScenarioComparisonViewer extends JPanel {
 			ScenarioAnalysisResult result = results.get(idx);
 			AttackScenario scenario = result.getScenario();
 			this.cachedPetriNets.put(cacheKeys.get(idx), result.getPetriNet());
+			this.cachedAnalysisResults.put(
+				new AnalysisCacheKey(cacheKeys.get(idx), timeBound, timeStep),
+				result
+			);
 
 			this.comparisonTableModel.addRow(new Object[] {
 				scenario.getName(),
@@ -1012,8 +1034,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 
 		styleAllCharts();
-		this.lastAnalysisResults = List.copyOf(results);
-		this.openCriticalPointButton.setEnabled(!this.lastAnalysisResults.isEmpty());
 		populateDetectionBreakdownSelector(results);
 
 		ScenarioAnalysisResult best = results.stream()
@@ -1076,8 +1096,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		if (this.detectionBreakdownChart != null) {
 			this.detectionBreakdownChart.setTitle("Detection Breakdown by Cause");
 		}
-		this.lastAnalysisResults = List.of();
-		this.openCriticalPointButton.setEnabled(false);
 		this.showingSelectionWarning = true;
 		this.statusBar.setText(statusMessage);
 	}
@@ -1114,19 +1132,7 @@ public class ScenarioComparisonViewer extends JPanel {
 	private void openSelectedPetriNetViewer() {
 		List<AttackScenario> selectedScenarios = this.scenarioList.getSelectedValuesList();
 		List<Class<? extends AttackStrategy>> selectedStrategies = this.strategyList.getSelectedValuesList();
-		if (selectedScenarios.isEmpty() && selectedStrategies.isEmpty()) {
-			this.showingSelectionWarning = true;
-			this.statusBar.setText("Select a scenario and a strategy first to view its Petri net.");
-			return;
-		}
-		if (selectedScenarios.isEmpty()) {
-			this.showingSelectionWarning = true;
-			this.statusBar.setText("Select a scenario first to view its Petri net.");
-			return;
-		}
-		if (selectedStrategies.isEmpty()) {
-			this.showingSelectionWarning = true;
-			this.statusBar.setText("Select at least one strategy first to view its Petri net.");
+		if (!hasValidSelectionForAction(selectedScenarios, selectedStrategies, "to view its Petri net")) {
 			return;
 		}
 
@@ -1160,21 +1166,74 @@ public class ScenarioComparisonViewer extends JPanel {
 	}
 
 	private void openCriticalPointAnalysisWindow() {
-		if (this.lastAnalysisResults.isEmpty()) {
-			this.showingSelectionWarning = true;
-			this.statusBar.setText("Run a comparison analysis first to open Critical Point Analysis.");
+		List<AttackScenario> selectedScenarios = this.scenarioList.getSelectedValuesList();
+		List<Class<? extends AttackStrategy>> selectedStrategies = this.strategyList.getSelectedValuesList();
+		if (!hasValidSelectionForAction(selectedScenarios, selectedStrategies, "to open Critical Point Analysis")) {
 			return;
 		}
+
+		TimeParams params = parseTimeParameters();
+		if (params == null) {
+			return;
+		}
+
+		List<ScenarioAnalysisResult> results;
+		try {
+			List<TargetScenarioEntry> targets = buildSelectedTargetScenarios(selectedScenarios, selectedStrategies);
+			results = new ArrayList<>(targets.size());
+			for (TargetScenarioEntry target : targets) {
+				AttackScenario scenario = target.scenario();
+				AnalysisCacheKey analysisKey = new AnalysisCacheKey(
+					target.cacheKey(),
+					params.timeBound(),
+					params.timeStep()
+				);
+				ScenarioAnalysisResult result = this.cachedAnalysisResults.computeIfAbsent(
+					analysisKey,
+					_ -> AttackScenarioAnalyzer.get().analyze(scenario, params.timeBound(), params.timeStep())
+				);
+				this.cachedPetriNets.putIfAbsent(target.cacheKey(), result.getPetriNet());
+				results.add(result);
+			}
+		} catch (RuntimeException ex) {
+			this.showingSelectionWarning = false;
+			this.statusBar.setText("Could not open Critical Point Analysis: " + ex.getMessage());
+			return;
+		}
+
 		CriticalPointAnalysisPanel panel = new CriticalPointAnalysisPanel();
-		panel.setResults(this.lastAnalysisResults);
+		panel.setResults(results);
 		openChildWindow(
 			"criticalPointAnalysisFrame",
-			CriticalPointAnalysisPanel.frameTitleFor(this.lastAnalysisResults.get(0)),
+			CriticalPointAnalysisPanel.frameTitleFor(results.get(0)),
 			panel,
 			1360,
 			840,
 			panel::fitGraph
 		);
+	}
+
+	private boolean hasValidSelectionForAction(
+		List<AttackScenario> selectedScenarios,
+		List<Class<? extends AttackStrategy>> selectedStrategies,
+		String actionSuffix
+	) {
+		if (selectedScenarios.isEmpty() && selectedStrategies.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select a scenario and a strategy first " + actionSuffix + ".");
+			return false;
+		}
+		if (selectedScenarios.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select a scenario first " + actionSuffix + ".");
+			return false;
+		}
+		if (selectedStrategies.isEmpty()) {
+			this.showingSelectionWarning = true;
+			this.statusBar.setText("Select at least one strategy first " + actionSuffix + ".");
+			return false;
+		}
+		return true;
 	}
 
 	private void openChildWindow(

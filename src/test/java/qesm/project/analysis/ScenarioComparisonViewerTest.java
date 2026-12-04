@@ -174,6 +174,39 @@ public class ScenarioComparisonViewerTest {
 	}
 
 	@Test
+	public void testOpenCriticalPointButtonShowsOnlyCurrentlySelectedScenariosAndStrategies() {
+		this.window.list("scenarioList").clickItem(2);
+		this.window.button("runAnalysisButton").click();
+		this.window.table("comparisonTable").requireRowCount(2);
+
+		// Deselect scenario 0 so ONLY scenario 2 (Cautious) remains selected, without clicking Run again
+		this.window.list("scenarioList").clickItem(0);
+		this.window.button("openCriticalPointButton").click();
+
+		FrameFixture criticalWindow = WindowFinder.findFrame("criticalPointAnalysisFrame").using(this.window.robot());
+		criticalWindow.requireVisible();
+		criticalWindow.comboBox("criticalRunSelector").requireItemCount(1);
+		assertThat(selectedRunText(criticalWindow)).contains("Scenario - Cautious", "[Cautious]");
+		assertThat(criticalWindow.target().getTitle()).contains("Scenario - Cautious", "[Cautious]");
+		criticalWindow.close();
+		criticalWindow.requireNotVisible();
+
+		// Override strategy from Cautious to Greedy without clicking Run again
+		this.window.list("strategyList").clickItem(strategyIndexOf(Cautious.class));
+		this.window.list("strategyList").clickItem(strategyIndexOf(Greedy.class));
+		this.window.button("openCriticalPointButton").click();
+
+		FrameFixture overriddenWindow = WindowFinder.findFrame("criticalPointAnalysisFrame").using(this.window.robot());
+		overriddenWindow.requireVisible();
+		overriddenWindow.comboBox("criticalRunSelector").requireItemCount(1);
+		assertThat(selectedRunText(overriddenWindow)).contains("Scenario - Cautious", "[Greedy]");
+		assertThat(overriddenWindow.target().getTitle()).contains("Scenario - Cautious", "[Greedy]");
+		overriddenWindow.close();
+
+		this.window.table("comparisonTable").requireRowCount(2);
+	}
+
+	@Test
 	public void testClickingMultipleScenariosTogglesSelectionWithoutDeselectingPreviousAndSyncsStrategies() {
 		// Initially index 0 (Random) is selected
 		assertThat(selectedScenarioIndices()).containsExactly(0);
@@ -242,6 +275,7 @@ public class ScenarioComparisonViewerTest {
 		this.window.list("scenarioList").requireNoSelection();
 		this.window.list("strategyList").requireNoSelection();
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 		assertThat(this.window.label("statusBar").text()).contains("No scenario or strategy selected");
 
 		// Now click index 2 (Cautious) -> ONLY Cautious is assigned below
@@ -249,6 +283,7 @@ public class ScenarioComparisonViewerTest {
 		assertThat(selectedScenarioIndices()).containsExactly(2);
 		assertThat(selectedStrategyClasses()).containsExactly(Cautious.class);
 		this.window.button("openPetriNetButton").requireEnabled();
+		this.window.button("openCriticalPointButton").requireEnabled();
 		assertThat(this.window.label("statusBar").text()).contains("Ready: 1 scenario(s) and 1 strategy(ies) selected");
 	}
 
@@ -311,15 +346,18 @@ public class ScenarioComparisonViewerTest {
 		this.window.list("scenarioList").requireNoSelection();
 		this.window.list("strategyList").requireNoSelection();
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 
 		this.window.button("selectAllScenariosButton").click();
 		assertThat(selectedScenarioIndices()).containsExactly(0, 1, 2);
 		assertThat(selectedStrategyClasses()).containsExactlyInAnyOrder(Random.class, Greedy.class, Cautious.class);
 		this.window.button("openPetriNetButton").requireEnabled();
+		this.window.button("openCriticalPointButton").requireEnabled();
 
 		this.window.button("clearStrategiesButton").click();
 		this.window.list("strategyList").requireNoSelection();
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 		assertThat(this.window.label("statusBar").text()).contains("No strategy selected");
 
 		this.window.button("selectAllStrategiesButton").click();
@@ -330,6 +368,7 @@ public class ScenarioComparisonViewerTest {
 			LowHangingFruit.class
 		);
 		this.window.button("openPetriNetButton").requireEnabled();
+		this.window.button("openCriticalPointButton").requireEnabled();
 	}
 
 	@Test
@@ -359,6 +398,7 @@ public class ScenarioComparisonViewerTest {
 		this.window.button("clearStrategiesButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("No strategy selected");
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 
 		this.window.button("runAnalysisButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("Select at least one strategy");
@@ -370,6 +410,7 @@ public class ScenarioComparisonViewerTest {
 		this.window.list("strategyList").clickItem(strategyIndexOf(Greedy.class));
 		assertThat(this.window.label("statusBar").text()).contains("No scenario selected");
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 
 		this.window.button("runAnalysisButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("Select at least one scenario");
@@ -378,6 +419,7 @@ public class ScenarioComparisonViewerTest {
 		this.window.button("clearStrategiesButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("No scenario or strategy selected");
 		this.window.button("openPetriNetButton").requireDisabled();
+		this.window.button("openCriticalPointButton").requireDisabled();
 
 		this.window.button("runAnalysisButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("Select at least one scenario and at least one strategy");
