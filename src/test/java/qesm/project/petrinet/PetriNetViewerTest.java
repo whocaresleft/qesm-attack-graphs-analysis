@@ -30,7 +30,6 @@ import com.mxgraph.view.mxCellState;
 import com.mxgraph.view.mxGraph;
 
 import qesm.project.common.Exponential;
-import qesm.project.common.GoalCombination;
 import qesm.project.common.NoneDistribution;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.AttackGraphBuilder;
@@ -44,6 +43,7 @@ import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.AttackScenarioBuilder;
 import qesm.project.scenario.failcondition.AnyDetection;
 import qesm.project.scenario.failcondition.NeverFail;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.Random;
 
 public class PetriNetViewerTest {

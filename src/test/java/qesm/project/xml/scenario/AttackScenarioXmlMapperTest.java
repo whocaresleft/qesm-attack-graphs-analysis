@@ -12,12 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import qesm.project.common.GoalCombination;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.failcondition.AnyDetection;
 import qesm.project.scenario.failcondition.NeverFail;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.Cautious;
 import qesm.project.scenario.strategy.Greedy;
 import qesm.project.scenario.strategy.LowHangingFruit;

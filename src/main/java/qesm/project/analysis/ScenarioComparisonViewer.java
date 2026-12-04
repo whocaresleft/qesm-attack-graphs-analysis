@@ -68,7 +68,6 @@ import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.NonNull;
 
-import qesm.project.common.GoalCombination;
 import qesm.project.common.UiTheme;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Goal;
@@ -79,6 +78,7 @@ import qesm.project.petrinet.PetriNetViewer;
 import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.AttackScenarioBuilder;
 import qesm.project.scenario.failcondition.FailCondition;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 
 /**

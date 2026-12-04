@@ -6,11 +6,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import qesm.project.common.GoalCombination;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
 import qesm.project.scenario.failcondition.FailCondition;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 
 public class AttackScenario {
