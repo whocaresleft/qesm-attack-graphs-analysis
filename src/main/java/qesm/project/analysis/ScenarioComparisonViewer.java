@@ -7,7 +7,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -46,7 +45,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.WindowConstants;
@@ -62,10 +60,8 @@ import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.NonNull;
 
-import qesm.project.common.Exponential;
 import qesm.project.common.GoalCombination;
 import qesm.project.graph.AttackGraph;
-import qesm.project.graph.vertex.Access;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
 import qesm.project.petrinet.AttackScenarioPetriNet;
@@ -161,7 +157,7 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final XYSeriesCollection inProgressSeriesDataset = new XYSeriesCollection();
 	private final XYSeriesCollection expectedValueSeriesDataset = new XYSeriesCollection();
 	private final XYSeriesCollection detectionBreakdownDataset = new XYSeriesCollection();
-	private final JTextArea defenderAnalysisArea = createDefenderAnalysisArea();
+	private final CriticalPointAnalysisPanel criticalPointPanel = new CriticalPointAnalysisPanel();
 
 	private final List<JFreeChart> charts;
 
@@ -481,17 +477,14 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.chartsTabbedPane.addTab("P(In Progress)", new ChartPanel(inProgressChart));
 		this.chartsTabbedPane.addTab("Expected Goal Value", new ChartPanel(expectedValueChart));
 		this.chartsTabbedPane.addTab("Detection Breakdown", new ChartPanel(breakdownChart));
-		this.chartsTabbedPane.addTab("Defender Observer Analysis", new JScrollPane(this.defenderAnalysisArea));
+		this.chartsTabbedPane.addTab("Critical Point Analysis", this.criticalPointPanel);
+		this.chartsTabbedPane.addChangeListener(_ -> {
+			if (this.chartsTabbedPane.getSelectedComponent() == this.criticalPointPanel) {
+				EventQueue.invokeLater(this.criticalPointPanel::fitGraph);
+			}
+		});
 
 		return List.of(goalChart, detectedChart, inProgressChart, expectedValueChart, breakdownChart);
-	}
-
-	private static JTextArea createDefenderAnalysisArea() {
-		JTextArea area = new JTextArea();
-		area.setName("defenderAnalysisArea");
-		area.setEditable(false);
-		area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-		return area;
 	}
 
 	private static JFreeChart createMetricChart(
@@ -874,8 +867,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 
 		styleAllCharts();
-		this.defenderAnalysisArea.setText(formatDefenderReport(results));
-		this.defenderAnalysisArea.setCaretPosition(0);
+		this.criticalPointPanel.setResults(results);
 
 		ScenarioAnalysisResult best = results.stream()
 			.max(Comparator.comparingDouble(result -> result.getFinalGoalProbability()))
@@ -907,82 +899,9 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.inProgressSeriesDataset.removeAllSeries();
 		this.expectedValueSeriesDataset.removeAllSeries();
 		this.detectionBreakdownDataset.removeAllSeries();
-		this.defenderAnalysisArea.setText(statusMessage);
+		this.criticalPointPanel.clear(statusMessage);
 		this.showingSelectionWarning = true;
 		this.statusBar.setText(statusMessage);
-	}
-
-	private static String formatDefenderReport(List<ScenarioAnalysisResult> results) {
-		StringBuilder sb = new StringBuilder();
-		for (ScenarioAnalysisResult result : results) {
-			AttackScenario scenario = result.getScenario();
-			Map<String, Access> accessByName = new LinkedHashMap<>();
-			for (Vertex vertex : scenario.getGraph().getVertices()) {
-				if (vertex instanceof Access access) {
-					accessByName.put(access.getName(), access);
-				}
-			}
-
-			sb.append("=== ").append(scenario.getName()).append(" (").append(result.getStrategyName()).append(") ===\n");
-			sb.append(String.format(
-				Locale.US,
-				"Mean Attack Duration E[Duration]: %.3f (horizon T=%.1f)%n",
-				Double.valueOf(result.getMeanAttackDuration()),
-				Double.valueOf(result.getTimeBound())
-			));
-			sb.append(String.format(
-				Locale.US,
-				"Detection Cause Breakdown: Vertex Det = %.4f, Step Ongoing Det = %.4f, Step Failure Det = %.4f (Total P(Detected) = %.4f)%n",
-				Double.valueOf(result.getFinalVertexDetectedProbability()),
-				Double.valueOf(result.getFinalStepOngoingDetectedProbability()),
-				Double.valueOf(result.getFinalStepFailureDetectedProbability()),
-				Double.valueOf(result.getFinalDetectedProbability())
-			));
-
-			sb.append("\nRecommended Access Observer Placement (Active Exposure Time tau(A)):\n");
-			String topUnmonitored = null;
-			double topUnmonitoredExposure = -1.0;
-			for (Map.Entry<String, Double> entry : result.getAccessExposureTimes().entrySet()) {
-				String accessName = entry.getKey();
-				double exposure = entry.getValue().doubleValue();
-				Access access = accessByName.get(accessName);
-				String sensorStatus;
-				if (access != null && access.getDetectionTime() instanceof Exponential exp) {
-					sensorStatus = String.format(Locale.US, "MONITORED rate=%.4f", Double.valueOf(exp.getRate()));
-				} else {
-					sensorStatus = "UNMONITORED";
-					if (exposure > topUnmonitoredExposure) {
-						topUnmonitoredExposure = exposure;
-						topUnmonitored = accessName;
-					}
-				}
-				sb.append(String.format(Locale.US, "  %-18s exposure = %7.3f  [%s]%n", accessName, Double.valueOf(exposure), sensorStatus));
-			}
-			if (topUnmonitored != null) {
-				sb.append(String.format(
-					Locale.US,
-					"  -> Priority new sensor placement: %s (highest unmonitored exposure = %.3f)%n",
-					topUnmonitored,
-					Double.valueOf(topUnmonitoredExposure)
-				));
-			}
-
-			sb.append("\nActive Observer Interception P(d > 0 at T):\n");
-			if (result.getDetectionProbabilitiesByPlace().isEmpty()) {
-				sb.append("  <none>\n");
-			} else {
-				for (Map.Entry<String, Double> entry : result.getDetectionProbabilitiesByPlace().entrySet()) {
-					sb.append(String.format(Locale.US, "  %-34s P(catch) = %.4f%n", entry.getKey(), entry.getValue()));
-				}
-			}
-
-			sb.append("\nGoal Reach Probabilities P(G > 0 at T):\n");
-			for (Map.Entry<String, Double> entry : result.getGoalReachProbabilities().entrySet()) {
-				sb.append(String.format(Locale.US, "  %-18s P(reached) = %.4f%n", entry.getKey(), entry.getValue()));
-			}
-			sb.append('\n');
-		}
-		return sb.toString();
 	}
 
 	private static void addCurveSeries(XYSeriesCollection dataset, String key, double[] timePoints, double[] values) {

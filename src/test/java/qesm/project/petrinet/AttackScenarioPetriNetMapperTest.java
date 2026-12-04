@@ -449,6 +449,22 @@ public class AttackScenarioPetriNetMapperTest {
 		assertThatExceptionOfType(UnsupportedOperationException.class)
 			.isThrownBy(() -> petriNet.getDetectionPlaces().clear());
 		assertThat(petriNet.getVertexPlace(uuid("99"))).isEmpty();
+		assertThat(petriNet.getStepOngoingPlaces())
+			.hasSize(2)
+			.containsKeys(stepSt1.getUuid(), stepSt2.getUuid());
+		assertThat(petriNet.getStepOngoingPlace(stepSt1.getUuid()))
+			.isPresent()
+			.get()
+			.extracting(p -> p.getName())
+			.isEqualTo("ST1_ongoing");
+		assertThat(petriNet.getStepOngoingPlace(uuid("99"))).isEmpty();
+		assertThat(petriNet.getDetectionPlacesForOwner(accessA1.getUuid()))
+			.extracting(p -> p.getName())
+			.containsExactly("A1_detected");
+		assertThat(petriNet.getDetectionPlacesForOwner(stepSt1.getUuid()))
+			.extracting(p -> p.getName())
+			.containsExactlyInAnyOrder("ST1_detected", "ST1_detectedAtFailure");
+		assertThat(petriNet.getDetectionPlacesForOwner(uuid("99"))).isEmpty();
 		assertThat(petriNet.toString())
 			.contains("AttackScenarioPetriNet", "AttackerIdle", "ST1_start", petriNet.getStopCondition());
 	}

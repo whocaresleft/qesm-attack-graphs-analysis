@@ -308,6 +308,10 @@ public class AttackScenarioAnalyzerTest {
 		assertThatExceptionOfType(UnsupportedOperationException.class)
 			.isThrownBy(() -> result.getAccessExposureTimes().clear());
 		assertThatExceptionOfType(UnsupportedOperationException.class)
+			.isThrownBy(() -> result.getAccessReachProbabilities().clear());
+		assertThatExceptionOfType(UnsupportedOperationException.class)
+			.isThrownBy(() -> result.getStepExecutionTimes().clear());
+		assertThatExceptionOfType(UnsupportedOperationException.class)
 			.isThrownBy(() -> result.getGoalReachProbabilities().clear());
 	}
 
@@ -405,6 +409,17 @@ public class AttackScenarioAnalyzerTest {
 		assertThat(result.getDetectionProbabilitiesByPlace())
 			.containsKeys("A2_Monitored_detected", "FastStep_detected", "FastStep_detectedAtFailure");
 		assertThat(sumByPlace).isCloseTo(result.getFinalDetectedProbability(), within(EPSILON));
+
+		assertThat(result.getAccessReachProbabilities()).containsKeys("A1_Unmonitored", "A2_Monitored");
+		assertThat(result.getAccessReachProbabilities().get("A1_Unmonitored").doubleValue()).isCloseTo(1.0, within(EPSILON));
+		assertThat(result.getAccessReachProbabilities().get("A2_Monitored").doubleValue()).isBetween(0.0, 1.0);
+
+		assertThat(result.getStepExecutionTimes()).containsKeys("SlowStep", "FastStep");
+		double slowStepExec = result.getStepExecutionTimes().get("SlowStep").doubleValue();
+		double fastStepExec = result.getStepExecutionTimes().get("FastStep").doubleValue();
+		assertThat(slowStepExec).isGreaterThan(fastStepExec);
+		assertThat(fastStepExec).isGreaterThan(0.0);
+		assertThat(slowStepExec + fastStepExec).isCloseTo(result.getMeanAttackDuration(), within(EPSILON));
 
 		assertThat(result.getGoalReachProbabilities()).containsKey("G_Final");
 		assertThat(result.getGoalReachProbabilities().get("G_Final").doubleValue())

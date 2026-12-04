@@ -86,7 +86,9 @@ public final class AttackScenarioPetriNetMapper {
 		private final PetriNetNameRegistry names = new PetriNetNameRegistry();
 		
 		private final Map<UUID, Place> vertexPlaces = new LinkedHashMap<>();
+		private final Map<UUID, Place> stepOngoingPlaces = new LinkedHashMap<>();
 		private final List<Place> detectionPlaces = new ArrayList<>();
+		private final Map<UUID, List<Place>> detectionPlacesByOwner = new LinkedHashMap<>();
 		private final Place attackerIdle;
 		
 		Mapping(AttackScenario scenario) {
@@ -101,7 +103,18 @@ public final class AttackScenarioPetriNetMapper {
 			for (Vertex vertex : scenario.getInitialMarking()) marking.setTokens(placeOf(vertex.getUuid()), 1);
 			for (Step step : scenario.getGraph().getSteps()) mapStep(step);
 			
-			return AttackScenarioPetriNet.create(scenario, net, marking, attackerIdle, vertexPlaces, detectionPlaces, goalCondition(), failCondition());
+			return AttackScenarioPetriNet.create(
+				scenario,
+				net,
+				marking,
+				attackerIdle,
+				vertexPlaces,
+				stepOngoingPlaces,
+				detectionPlaces,
+				detectionPlacesByOwner,
+				goalCondition(),
+				failCondition()
+			);
 		}
 		
 		// ---------------------------------------------------------------- vertices
@@ -138,6 +151,7 @@ public final class AttackScenarioPetriNetMapper {
 			UUID id = step.getUuid();
 			
 			Place ongoing = addPlace(base + "_ongoing", id);
+			stepOngoingPlaces.put(id, ongoing);
 			Place ended = addPlace(base + "_ended", id);
 			
 			// start: chosen by the attacker strategy among the startable steps
@@ -241,6 +255,7 @@ public final class AttackScenarioPetriNetMapper {
 		private Place addDetectionPlace(String name, UUID owner) {
 			Place place = addPlace(name, owner);
 			detectionPlaces.add(place);
+			detectionPlacesByOwner.computeIfAbsent(owner, _ -> new ArrayList<>()).add(place);
 			return place;
 		}
 		

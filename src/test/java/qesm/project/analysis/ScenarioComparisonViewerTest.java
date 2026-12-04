@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JList;
 import javax.swing.WindowConstants;
@@ -22,6 +23,10 @@ import org.assertj.swing.fixture.FrameFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.mxgraph.model.mxCell;
+import com.mxgraph.swing.mxGraphComponent;
+import com.mxgraph.view.mxGraph;
 
 import qesm.project.common.Exponential;
 import qesm.project.common.GoalCombination;
@@ -124,17 +129,47 @@ public class ScenarioComparisonViewerTest {
 			"P(In Progress)",
 			"Expected Goal Value",
 			"Detection Breakdown",
-			"Defender Observer Analysis"
+			"Critical Point Analysis"
 		);
 		this.window.button("openPetriNetButton").requireEnabled();
 		assertThat(this.window.label("statusBar").text()).contains("Analyzed 1 scenario(s)");
 
 		this.window.tabbedPane("chartsTabbedPane").selectTab(5);
-		assertThat(this.window.textBox("defenderAnalysisArea").text()).contains(
-			"Detection Cause Breakdown",
-			"Recommended Access Observer Placement",
-			"Active Observer Interception"
-		);
+		this.window.comboBox("criticalRunSelector").requireItemCount(1);
+		this.window.checkBox("highlightStepsCheckBox").requireSelected();
+		this.window.table("accessRankingTable").requireRowCount(1);
+		this.window.table("accessRankingTable").requireCellValue(TableCell.row(0).column(0), "A1");
+		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("ACCESS PLACE: A1");
+	}
+
+	@Test
+	public void testCriticalPointAnalysisTabUpdatesWithRunSelectorAndHighlightStepsToggle() {
+		this.window.list("scenarioList").clickItem(2);
+		this.window.button("runAnalysisButton").click();
+		this.window.tabbedPane("chartsTabbedPane").selectTab(5);
+
+		this.window.comboBox("criticalRunSelector").requireItemCount(2);
+		this.window.comboBox("criticalRunSelector").selectItem(1);
+		assertThat(selectedRunText()).contains("Cautious");
+
+		this.window.table("accessRankingTable").selectRows(0);
+		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("ACCESS PLACE: A1");
+
+		this.window.tabbedPane("criticalRankingsTabs").selectTab(1);
+		this.window.table("stepRankingTable").requireRowCount(2);
+		this.window.table("stepRankingTable").selectRows(0);
+		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("ATTACK STEP:");
+
+		this.window.tabbedPane("criticalRankingsTabs").selectTab(2);
+		this.window.table("goalRankingTable").requireRowCount(2);
+		this.window.table("goalRankingTable").selectRows(0);
+		assertThat(this.window.textBox("criticalDetailsArea").text()).contains("GOAL TARGET:");
+
+		this.window.checkBox("highlightStepsCheckBox").uncheck();
+		assertThat(criticalGraphStepStyles()).containsOnly(CriticalPointAnalysisPanel.STYLE_STEP_NEUTRAL);
+
+		this.window.checkBox("highlightStepsCheckBox").check();
+		assertThat(criticalGraphStepStyles()).doesNotContain(CriticalPointAnalysisPanel.STYLE_STEP_NEUTRAL);
 	}
 
 	@Test
@@ -531,6 +566,37 @@ public class ScenarioComparisonViewerTest {
 		});
 		assertThat(indexHolder[0]).isGreaterThanOrEqualTo(0);
 		return indexHolder[0];
+	}
+
+	private String selectedRunText() {
+		if (!(this.window.robot().finder().findByName("criticalRunSelector") instanceof JComboBox<?> combo)) {
+			throw new AssertionError("criticalRunSelector not found");
+		}
+		String[] textHolder = new String[1];
+		GuiActionRunner.execute(() -> {
+			Object item = combo.getSelectedItem();
+			textHolder[0] = item != null ? item.toString() : "";
+		});
+		return textHolder[0];
+	}
+
+	private List<String> criticalGraphStepStyles() {
+		if (!(this.window.robot().finder().findByName("criticalGraphComponent") instanceof mxGraphComponent comp)) {
+			throw new AssertionError("criticalGraphComponent not found");
+		}
+		List<String> styles = new ArrayList<>();
+		GuiActionRunner.execute(() -> {
+			mxGraph g = comp.getGraph();
+			for (Object cell : g.getChildVertices(g.getDefaultParent())) {
+				if (cell instanceof mxCell mx && mx.getStyle() != null) {
+					String base = mx.getStyle().split(";")[0];
+					if (base.startsWith("step")) {
+						styles.add(base);
+					}
+				}
+			}
+		});
+		return styles;
 	}
 
 	private static AttackScenario createScenario(

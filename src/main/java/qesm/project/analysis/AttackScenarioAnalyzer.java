@@ -18,6 +18,7 @@ import org.oristool.petrinet.Transition;
 import org.oristool.petrinet.TransitionFeature;
 import org.oristool.util.Pair;
 
+import qesm.project.graph.step.Step;
 import qesm.project.graph.vertex.Access;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
@@ -146,6 +147,7 @@ public final class AttackScenarioAnalyzer {
 
 		List<GoalValuePlace> goalPlaces = extractGoalPlaces(scenario, petriNet);
 		List<AccessPlace> accessPlaces = extractAccessPlaces(scenario, petriNet);
+		List<StepOngoingPlace> stepPlaces = extractStepOngoingPlaces(scenario, petriNet);
 		DetectionPlacesByCause detectionByCause = classifyDetectionPlaces(petriNet);
 
 		Map<Marking, Integer> stateIndices = rawResult.first();
@@ -163,9 +165,14 @@ public final class AttackScenarioAnalyzer {
 		double[] stepFailureDetectedCurve = new double[sampleCount];
 
 		double[][] accessInProgressCurves = new double[accessPlaces.size()][sampleCount];
+		double[][] stepOngoingCurves = new double[stepPlaces.size()][sampleCount];
 		Map<String, Double> detectionProbByPlace = new LinkedHashMap<>();
 		for (Place detPlace : petriNet.getDetectionPlaces()) {
 			detectionProbByPlace.put(detPlace.getName(), Double.valueOf(0.0));
+		}
+		Map<String, Double> accessReachByName = new LinkedHashMap<>();
+		for (AccessPlace ap : accessPlaces) {
+			accessReachByName.put(ap.name(), Double.valueOf(0.0));
 		}
 		Map<String, Double> goalReachByName = new LinkedHashMap<>();
 		for (GoalValuePlace gvp : goalPlaces) {
@@ -185,9 +192,13 @@ public final class AttackScenarioAnalyzer {
 			boolean stepFailureDet = isDetected && !vertexDet && !stepOngoingDet && anyPlaceMarked(marking, detectionByCause.stepFailureDetection());
 
 			boolean[] activeAccesses = new boolean[accessPlaces.size()];
+			boolean[] activeSteps = new boolean[stepPlaces.size()];
 			if (!isGoal && !isDetected) {
 				for (int aIdx = 0; aIdx < accessPlaces.size(); aIdx++) {
 					activeAccesses[aIdx] = marking.getTokens(accessPlaces.get(aIdx).place()) > 0;
+				}
+				for (int sIdx = 0; sIdx < stepPlaces.size(); sIdx++) {
+					activeSteps[sIdx] = marking.getTokens(stepPlaces.get(sIdx).place()) > 0;
 				}
 			}
 
@@ -211,6 +222,11 @@ public final class AttackScenarioAnalyzer {
 							accessInProgressCurves[aIdx][tIdx] += prob;
 						}
 					}
+					for (int sIdx = 0; sIdx < stepPlaces.size(); sIdx++) {
+						if (activeSteps[sIdx]) {
+							stepOngoingCurves[sIdx][tIdx] += prob;
+						}
+					}
 				}
 				expectedValueCurve[tIdx] += markingGoalValue * prob;
 			}
@@ -221,6 +237,11 @@ public final class AttackScenarioAnalyzer {
 					if (marking.getTokens(detPlace) > 0) {
 						detectionProbByPlace.merge(detPlace.getName(), Double.valueOf(endProb), (a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue()));
 					}
+				}
+			}
+			for (AccessPlace ap : accessPlaces) {
+				if (marking.getTokens(ap.place()) > 0) {
+					accessReachByName.merge(ap.name(), Double.valueOf(endProb), (a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue()));
 				}
 			}
 			for (GoalValuePlace gvp : goalPlaces) {
@@ -235,6 +256,11 @@ public final class AttackScenarioAnalyzer {
 		for (int aIdx = 0; aIdx < accessPlaces.size(); aIdx++) {
 			double exposure = trapezoidalIntegral(timePoints, accessInProgressCurves[aIdx]);
 			accessExposures.put(accessPlaces.get(aIdx).name(), Double.valueOf(exposure));
+		}
+		Map<String, Double> stepExecutionTimes = new LinkedHashMap<>();
+		for (int sIdx = 0; sIdx < stepPlaces.size(); sIdx++) {
+			double executionTime = trapezoidalIntegral(timePoints, stepOngoingCurves[sIdx]);
+			stepExecutionTimes.put(stepPlaces.get(sIdx).name(), Double.valueOf(executionTime));
 		}
 
 		return ScenarioAnalysisResult.create(
@@ -253,6 +279,8 @@ public final class AttackScenarioAnalyzer {
 			meanAttackDuration,
 			sortDescendingByValue(detectionProbByPlace),
 			sortDescendingByValue(accessExposures),
+			sortDescendingByValue(accessReachByName),
+			sortDescendingByValue(stepExecutionTimes),
 			sortDescendingByValue(goalReachByName),
 			stateIndices.size()
 		);
@@ -278,6 +306,15 @@ public final class AttackScenarioAnalyzer {
 			}
 		}
 		return accessPlaces;
+	}
+
+	private static List<StepOngoingPlace> extractStepOngoingPlaces(AttackScenario scenario, AttackScenarioPetriNet petriNet) {
+		List<StepOngoingPlace> stepPlaces = new ArrayList<>();
+		for (Step step : scenario.getGraph().getSteps()) {
+			Place ongoingPlace = petriNet.getStepOngoingPlace(step.getUuid()).orElseThrow();
+			stepPlaces.add(new StepOngoingPlace(step.getName(), ongoingPlace));
+		}
+		return stepPlaces;
 	}
 
 	private static DetectionPlacesByCause classifyDetectionPlaces(AttackScenarioPetriNet petriNet) {
@@ -377,6 +414,8 @@ public final class AttackScenarioAnalyzer {
 	private record GoalValuePlace(String name, Place place, double value) {}
 
 	private record AccessPlace(String name, Place place) {}
+
+	private record StepOngoingPlace(String name, Place place) {}
 
 	private record DetectionPlacesByCause(
 		List<Place> vertexDetection,

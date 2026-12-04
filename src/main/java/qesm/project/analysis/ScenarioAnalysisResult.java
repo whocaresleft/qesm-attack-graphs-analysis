@@ -39,6 +39,8 @@ public final class ScenarioAnalysisResult {
 	private final double meanAttackDuration;
 	private final Map<String, Double> detectionProbabilitiesByPlace;
 	private final Map<String, Double> accessExposureTimes;
+	private final Map<String, Double> accessReachProbabilities;
+	private final Map<String, Double> stepExecutionTimes;
 	private final Map<String, Double> goalReachProbabilities;
 	private final int reachableMarkingsCount;
 
@@ -58,6 +60,8 @@ public final class ScenarioAnalysisResult {
 		double meanAttackDuration,
 		Map<String, Double> detectionProbabilitiesByPlace,
 		Map<String, Double> accessExposureTimes,
+		Map<String, Double> accessReachProbabilities,
+		Map<String, Double> stepExecutionTimes,
 		Map<String, Double> goalReachProbabilities,
 		int reachableMarkingsCount
 	) {
@@ -76,6 +80,8 @@ public final class ScenarioAnalysisResult {
 		this.meanAttackDuration = meanAttackDuration;
 		this.detectionProbabilitiesByPlace = Collections.unmodifiableMap(new LinkedHashMap<>(detectionProbabilitiesByPlace));
 		this.accessExposureTimes = Collections.unmodifiableMap(new LinkedHashMap<>(accessExposureTimes));
+		this.accessReachProbabilities = Collections.unmodifiableMap(new LinkedHashMap<>(accessReachProbabilities));
+		this.stepExecutionTimes = Collections.unmodifiableMap(new LinkedHashMap<>(stepExecutionTimes));
 		this.goalReachProbabilities = Collections.unmodifiableMap(new LinkedHashMap<>(goalReachProbabilities));
 		this.reachableMarkingsCount = reachableMarkingsCount;
 	}
@@ -96,6 +102,8 @@ public final class ScenarioAnalysisResult {
 		double meanAttackDuration,
 		Map<String, Double> detectionProbabilitiesByPlace,
 		Map<String, Double> accessExposureTimes,
+		Map<String, Double> accessReachProbabilities,
+		Map<String, Double> stepExecutionTimes,
 		Map<String, Double> goalReachProbabilities,
 		int reachableMarkingsCount
 	) {
@@ -115,6 +123,8 @@ public final class ScenarioAnalysisResult {
 			meanAttackDuration,
 			detectionProbabilitiesByPlace,
 			accessExposureTimes,
+			accessReachProbabilities,
+			stepExecutionTimes,
 			goalReachProbabilities,
 			reachableMarkingsCount
 		);
@@ -193,6 +203,16 @@ public final class ScenarioAnalysisResult {
 	/** @return unmodifiable map of Access vertex name to active exposure time in {@code [0, timeBound]}, ordered descending */
 	public Map<String, Double> getAccessExposureTimes() {
 		return this.accessExposureTimes;
+	}
+
+	/** @return unmodifiable map of Access vertex name to probability reached by {@code timeBound}, ordered descending */
+	public Map<String, Double> getAccessReachProbabilities() {
+		return this.accessReachProbabilities;
+	}
+
+	/** @return unmodifiable map of Attack Step name to expected active execution time in {@code [0, timeBound]}, ordered descending */
+	public Map<String, Double> getStepExecutionTimes() {
+		return this.stepExecutionTimes;
 	}
 
 	/** @return unmodifiable map of Goal vertex name to probability reached by {@code timeBound}, ordered descending */
