@@ -11,10 +11,12 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -22,12 +24,10 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSeparator;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 
@@ -136,17 +136,46 @@ public final class UiTheme {
 	 * Creates a styled button wired to {@code action}.
 	 */
 	public static JButton createButton(String name, String text, ButtonVariant variant, Runnable action) {
-		StyledButton button = new StyledButton(text, variant, false);
-		button.setName(name);
-		button.addActionListener(_ -> action.run());
-		return button;
+		return buildButton(name, text, variant, ButtonSize.REGULAR, null, action);
 	}
 
 	/**
 	 * Creates a compact styled button wired to {@code action}.
 	 */
 	public static JButton createCompactButton(String name, String text, ButtonVariant variant, Runnable action) {
-		StyledButton button = new StyledButton(text, variant, true);
+		return buildButton(name, text, variant, ButtonSize.COMPACT, null, action);
+	}
+
+	/**
+	 * Creates a prominent hero action button (larger typography, taller padding, optional icon)
+	 * wired to {@code action}.
+	 */
+	public static JButton createHeroButton(
+		String name,
+		String text,
+		ButtonVariant variant,
+		Icon icon,
+		Runnable action
+	) {
+		return buildButton(name, text, variant, ButtonSize.HERO, icon, action);
+	}
+
+	/**
+	 * Creates a crisp anti-aliased vector play triangle icon.
+	 */
+	public static Icon createPlayIcon(int size, Color color) {
+		return new PlayTriangleIcon(size, color);
+	}
+
+	private static JButton buildButton(
+		String name,
+		String text,
+		ButtonVariant variant,
+		ButtonSize size,
+		Icon icon,
+		Runnable action
+	) {
+		StyledButton button = new StyledButton(text, variant, size, icon);
 		button.setName(name);
 		button.addActionListener(_ -> action.run());
 		return button;
@@ -177,17 +206,10 @@ public final class UiTheme {
 	}
 
 	/**
-	 * Creates a subtle vertical divider to separate primary action and viewer button groups.
+	 * Creates a crisp 1px vertical divider with consistent spacing across look-and-feels.
 	 */
 	public static JComponent createToolbarSeparator() {
-		JPanel wrapper = new JPanel(new BorderLayout());
-		wrapper.setOpaque(false);
-		wrapper.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
-		JSeparator separator = new JSeparator(SwingConstants.VERTICAL);
-		separator.setForeground(BORDER_INPUT);
-		separator.setPreferredSize(new Dimension(1, 22));
-		wrapper.add(separator, BorderLayout.CENTER);
-		return wrapper;
+		return new ToolbarDivider();
 	}
 
 	/**
@@ -342,26 +364,119 @@ public final class UiTheme {
 		label.setFont(label.getFont().deriveFont(Font.BOLD, 12.5f));
 	}
 
+	private enum ButtonSize {
+		COMPACT(12f, 7.5, 4, 10, 4, 10),
+		REGULAR(12f, 8.0, 6, 14, 6, 14),
+		HERO(13.5f, 9.0, 10, 18, 10, 18);
+
+		private final float fontSize;
+		private final double arc;
+		private final int padTop;
+		private final int padLeft;
+		private final int padBottom;
+		private final int padRight;
+
+		ButtonSize(float fontSize, double arc, int padTop, int padLeft, int padBottom, int padRight) {
+			this.fontSize = fontSize;
+			this.arc = arc;
+			this.padTop = padTop;
+			this.padLeft = padLeft;
+			this.padBottom = padBottom;
+			this.padRight = padRight;
+		}
+	}
+
+	@SuppressWarnings("serial")
+	private static final class ToolbarDivider extends JComponent {
+
+		private static final Dimension DIVIDER_SIZE = new Dimension(9, 22);
+
+		ToolbarDivider() {
+			setOpaque(false);
+			setPreferredSize(DIVIDER_SIZE);
+			setMinimumSize(DIVIDER_SIZE);
+			setMaximumSize(DIVIDER_SIZE);
+		}
+
+		@Override
+		protected void paintComponent(Graphics graphics) {
+			Graphics2D g2 = (Graphics2D) graphics.create();
+			try {
+				g2.setColor(BORDER_INPUT);
+				int x = getWidth() / 2;
+				g2.drawLine(x, 2, x, getHeight() - 3);
+			} finally {
+				g2.dispose();
+			}
+		}
+	}
+
+	private static final class PlayTriangleIcon implements Icon {
+
+		private final int size;
+		private final Color color;
+
+		PlayTriangleIcon(int size, Color color) {
+			this.size = size;
+			this.color = color;
+		}
+
+		@Override
+		public int getIconWidth() {
+			return this.size;
+		}
+
+		@Override
+		public int getIconHeight() {
+			return this.size;
+		}
+
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			try {
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				Path2D triangle = new Path2D.Double();
+				triangle.moveTo(x + this.size * 0.18, y + this.size * 0.12);
+				triangle.lineTo(x + this.size * 0.88, y + this.size * 0.50);
+				triangle.lineTo(x + this.size * 0.18, y + this.size * 0.88);
+				triangle.closePath();
+				g2.setColor(this.color);
+				g2.fill(triangle);
+			} finally {
+				g2.dispose();
+			}
+		}
+	}
+
 	@SuppressWarnings("serial")
 	private static final class StyledButton extends JButton {
 
-		private static final double ARC = 8.0;
 		private final ButtonVariant variant;
+		private final ButtonSize buttonSize;
 
-		StyledButton(String text, ButtonVariant variant, boolean compact) {
+		StyledButton(String text, ButtonVariant variant, ButtonSize buttonSize, Icon icon) {
 			super(text);
 			this.variant = variant;
+			this.buttonSize = buttonSize;
 			setContentAreaFilled(false);
 			setBorderPainted(false);
 			setFocusPainted(false);
 			setOpaque(false);
 			setRolloverEnabled(true);
 			setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-			setFont(getFont().deriveFont(variant.fontStyle, 12f));
+			setFont(getFont().deriveFont(variant.fontStyle, buttonSize.fontSize));
 			setForeground(variant.foreground);
-			setBorder(compact
-				? BorderFactory.createEmptyBorder(4, 10, 4, 10)
-				: BorderFactory.createEmptyBorder(5, 13, 5, 13));
+			setBorder(BorderFactory.createEmptyBorder(
+				buttonSize.padTop,
+				buttonSize.padLeft,
+				buttonSize.padBottom,
+				buttonSize.padRight
+			));
+			if (icon != null) {
+				setIcon(icon);
+				setIconTextGap(9);
+			}
 		}
 
 		@Override
@@ -383,8 +498,8 @@ public final class UiTheme {
 					inset,
 					Math.max(1.0, w - 2.0 * inset),
 					Math.max(1.0, h - 2.0 * inset),
-					ARC,
-					ARC
+					this.buttonSize.arc,
+					this.buttonSize.arc
 				);
 				Color fillColor;
 				if (!isEnabled()) {

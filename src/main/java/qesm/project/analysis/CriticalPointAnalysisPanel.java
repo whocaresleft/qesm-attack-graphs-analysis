@@ -583,7 +583,8 @@ public class CriticalPointAnalysisPanel extends JPanel {
 
 		StringBuilder html = new StringBuilder("<html>");
 		html.append("<b>").append(escapeHtml(result.getScenario().getName()))
-			.append("</b> (").append(escapeHtml(result.getStrategyName())).append(")<br/>");
+			.append("</b> (").append(escapeHtml(result.getStrategyName()))
+			.append(", T=").append(Double.toString(result.getTimeBound())).append(")<br/>");
 		html.append(String.format(
 			Locale.US,
 			"P(Goal): <b>%.1f%%</b> &nbsp;|&nbsp; P(Detected): <b>%.1f%%</b> &nbsp;|&nbsp; E[Duration]: <b>%.2f</b>",

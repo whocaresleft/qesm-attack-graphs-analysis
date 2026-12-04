@@ -62,6 +62,21 @@ public final class AttackScenarioAnalyzer {
 	}
 
 	/**
+	 * Analyzes a single scenario over its configured {@code [0, scenario.getTimeBound()]}
+	 * horizon sampled every {@code timeStep}.
+	 *
+	 * @param scenario the attack scenario to analyze
+	 * @param timeStep finite strictly positive sampling step at most {@code scenario.getTimeBound()}
+	 * @return computed transient metric curves
+	 */
+	public ScenarioAnalysisResult analyze(AttackScenario scenario, double timeStep) {
+		if (scenario == null) {
+			throw new IllegalArgumentException("scenario must not be null");
+		}
+		return analyze(scenario, scenario.getTimeBound(), timeStep);
+	}
+
+	/**
 	 * Analyzes a single scenario over {@code [0, timeBound]} sampled every {@code timeStep}.
 	 *
 	 * @param scenario the attack scenario to analyze
@@ -85,6 +100,29 @@ public final class AttackScenarioAnalyzer {
 			.compute(petriNet.getNet(), petriNet.getInitialMarking());
 
 		return aggregateMetrics(scenario, petriNet, timeBound, timeStep, timePoints, rawResult);
+	}
+
+	/**
+	 * Analyzes all given scenarios over each scenario's own configured {@code timeBound},
+	 * sampled every {@code timeStep}.
+	 *
+	 * @param scenarios scenarios to evaluate
+	 * @param timeStep finite strictly positive sampling step at most each scenario's {@code timeBound}
+	 * @return unmodifiable list of analysis results in iteration order
+	 */
+	public List<ScenarioAnalysisResult> analyzeAll(Collection<AttackScenario> scenarios, double timeStep) {
+		if (scenarios == null) {
+			throw new IllegalArgumentException("scenarios must not be null");
+		}
+		if (!Double.isFinite(timeStep) || timeStep <= 0.0) {
+			throw new IllegalArgumentException("timeStep must be finite and strictly positive: " + timeStep);
+		}
+
+		List<ScenarioAnalysisResult> results = new ArrayList<>(scenarios.size());
+		for (AttackScenario scenario : scenarios) {
+			results.add(analyze(scenario, timeStep));
+		}
+		return List.copyOf(results);
 	}
 
 	/**

@@ -67,7 +67,6 @@ import org.jfree.data.xy.XYDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import qesm.project.common.GoalCombination;
 import qesm.project.common.UiTheme;
@@ -119,8 +118,6 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private record AnalysisCacheKey(PetriNetCacheKey scenarioKey, double timeBound, double timeStep) {}
 
-	private record TimeParams(double timeBound, double timeStep) {}
-
 	private record BreakdownRunOption(ScenarioAnalysisResult result) {
 		@Override
 		public String toString() {
@@ -132,6 +129,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		"Scenario",
 		"Graph",
 		"Strategy",
+		"Horizon (T)",
 		"P(Goal Reached)",
 		"P(Detected)",
 		"P(In Progress)",
@@ -172,7 +170,6 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final Map<AnalysisCacheKey, ScenarioAnalysisResult> cachedAnalysisResults = new LinkedHashMap<>();
 
 	private final JTextField folderPathField = new JTextField(26);
-	private final JTextField timeBoundField = new JTextField(6);
 	private final JTextField timeStepField = new JTextField(5);
 	
 	private final JButton openPetriNetButton = UiTheme.createButton(
@@ -256,8 +253,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.folderPathField.setText(folderLabel);
 		UiTheme.styleTextField(this.folderPathField);
 
-		this.timeBoundField.setName("timeBoundField");
-		UiTheme.styleTextField(this.timeBoundField);
 		this.timeStepField.setName("timeStepField");
 		this.timeStepField.setText(Double.toString(AttackScenarioAnalyzer.DEFAULT_TIME_STEP));
 		UiTheme.styleTextField(this.timeStepField);
@@ -370,7 +365,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		JTable table = new JTable(model);
 		table.setName("comparisonTable");
 		UiTheme.styleTable(table);
-		int[] preferredWidths = { 220, 180, 105, 110, 90, 95, 95, 90, 75 };
+		int[] preferredWidths = { 210, 170, 100, 80, 105, 88, 92, 92, 85, 72 };
 		for (int i = 0; i < preferredWidths.length && i < table.getColumnModel().getColumnCount(); i++) {
 			table.getColumnModel().getColumn(i).setPreferredWidth(preferredWidths[i]);
 		}
@@ -378,36 +373,69 @@ public class ScenarioComparisonViewer extends JPanel {
 	}
 
 	private JPanel createToolbar() {
-		JPanel container = UiTheme.createToolbarPanel();
+		JPanel bar = new JPanel(new GridBagLayout());
+		bar.setBackground(UiTheme.BG_SURFACE);
+		bar.setOpaque(true);
+		bar.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_INPUT),
+			BorderFactory.createEmptyBorder(8, 12, 8, 12)
+		));
 
-		JPanel folderRow = UiTheme.createToolbarRow(8);
-		folderRow.add(new JLabel("Scenario Folder:"));
-		folderRow.add(this.folderPathField);
-		folderRow.add(UiTheme.createCompactButton(
+		this.folderPathField.setMinimumSize(new Dimension(140, 28));
+		this.folderPathField.setPreferredSize(new Dimension(280, 28));
+		this.timeStepField.setMinimumSize(new Dimension(52, 28));
+		this.timeStepField.setPreferredSize(new Dimension(60, 28));
+
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.gridy = 0;
+		gbc.anchor = GridBagConstraints.CENTER;
+
+		gbc.gridx = 0;
+		gbc.insets = new Insets(0, 0, 0, 6);
+		bar.add(new JLabel("Scenario Folder:"), gbc);
+
+		gbc.gridx = 1;
+		gbc.weightx = 1.0;
+		gbc.fill = GridBagConstraints.HORIZONTAL;
+		gbc.insets = new Insets(0, 0, 0, 6);
+		bar.add(this.folderPathField, gbc);
+
+		gbc.gridx = 2;
+		gbc.weightx = 0.0;
+		gbc.fill = GridBagConstraints.NONE;
+		gbc.insets = new Insets(0, 0, 0, 8);
+		bar.add(UiTheme.createButton(
 			"browseFolderButton",
 			"Browse Folder...",
 			UiTheme.ButtonVariant.SECONDARY,
 			this::browseFolder
-		));
+		), gbc);
 
-		JPanel paramsRow = UiTheme.createToolbarRow(8);
-		paramsRow.add(new JLabel("Time Bound (T):"));
-		paramsRow.add(this.timeBoundField);
-		paramsRow.add(new JLabel("Time Step (dt):"));
-		paramsRow.add(this.timeStepField);
-		paramsRow.add(UiTheme.createButton(
-			"runAnalysisButton",
-			"Run Comparison Analysis",
-			UiTheme.ButtonVariant.PRIMARY,
-			this::runSelectedAnalysis
-		));
-		paramsRow.add(UiTheme.createToolbarSeparator());
-		paramsRow.add(this.openPetriNetButton);
-		paramsRow.add(this.openCriticalPointButton);
+		gbc.gridx = 3;
+		gbc.insets = new Insets(0, 2, 0, 10);
+		bar.add(UiTheme.createToolbarSeparator(), gbc);
 
-		container.add(folderRow);
-		container.add(paramsRow);
-		return container;
+		gbc.gridx = 4;
+		gbc.insets = new Insets(0, 0, 0, 6);
+		bar.add(new JLabel("Time Step (dt):"), gbc);
+
+		gbc.gridx = 5;
+		gbc.insets = new Insets(0, 0, 0, 8);
+		bar.add(this.timeStepField, gbc);
+
+		gbc.gridx = 6;
+		gbc.insets = new Insets(0, 2, 0, 10);
+		bar.add(UiTheme.createToolbarSeparator(), gbc);
+
+		gbc.gridx = 7;
+		gbc.insets = new Insets(0, 0, 0, 8);
+		bar.add(this.openPetriNetButton, gbc);
+
+		gbc.gridx = 8;
+		gbc.insets = new Insets(0, 0, 0, 0);
+		bar.add(this.openCriticalPointButton, gbc);
+
+		return bar;
 	}
 
 	private JSplitPane createMainSplitPane() {
@@ -417,7 +445,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		return splitPane;
 	}
 
-	private JSplitPane createSidebar() {
+	private JPanel createSidebar() {
 		JPanel scenarioContent = new JPanel(new BorderLayout(0, 6));
 		scenarioContent.setBackground(UiTheme.BG_SURFACE);
 		scenarioContent.add(UiTheme.styleScrollPane(new JScrollPane(this.scenarioList)), BorderLayout.CENTER);
@@ -447,10 +475,23 @@ public class ScenarioComparisonViewer extends JPanel {
 		JPanel strategyCard = UiTheme.createCard("Strategies (Multi-Select)", strategyContent);
 
 		JSplitPane sidebarSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, scenarioCard, strategyCard);
-		sidebarSplit.setPreferredSize(new Dimension(370, 700));
 		sidebarSplit.setResizeWeight(0.55);
 		UiTheme.styleSplitPane(sidebarSplit);
-		return sidebarSplit;
+
+		JButton runAnalysisButton = UiTheme.createHeroButton(
+			"runAnalysisButton",
+			"Run Comparison Analysis",
+			UiTheme.ButtonVariant.PRIMARY,
+			UiTheme.createPlayIcon(13, Color.WHITE),
+			this::runSelectedAnalysis
+		);
+
+		JPanel sidebarContainer = new JPanel(new BorderLayout(0, 10));
+		sidebarContainer.setOpaque(false);
+		sidebarContainer.setPreferredSize(new Dimension(370, 700));
+		sidebarContainer.add(sidebarSplit, BorderLayout.CENTER);
+		sidebarContainer.add(runAnalysisButton, BorderLayout.SOUTH);
+		return sidebarContainer;
 	}
 
 	private static JPanel createSelectionButtonBar(
@@ -599,7 +640,8 @@ public class ScenarioComparisonViewer extends JPanel {
 		addTableCurveSeries(this.detectionBreakdownDataset, "Step Ongoing Detection", result.getTimePoints(), result.getStepOngoingDetectedProbabilityCurve());
 		addTableCurveSeries(this.detectionBreakdownDataset, "Step Failure Detection", result.getTimePoints(), result.getStepFailureDetectedProbabilityCurve());
 		this.detectionBreakdownChart.setTitle(
-			"Detection Breakdown - " + result.getScenario().getName() + " [" + result.getStrategyName() + "]"
+			"Detection Breakdown - " + result.getScenario().getName()
+				+ " [" + result.getStrategyName() + "] (T=" + result.getTimeBound() + ")"
 		);
 		this.detectionBreakdownSummaryLabel.setText(String.format(
 			Locale.US,
@@ -669,8 +711,10 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.syncingStrategies = false;
 		}
 
-		double initialTimeBound = scenarios.isEmpty() ? 30.0 : scenarios.get(0).getTimeBound();
-		this.timeBoundField.setText(Double.toString(initialTimeBound));
+		double initialTimeStep = scenarios.isEmpty()
+			? AttackScenarioAnalyzer.DEFAULT_TIME_STEP
+			: Math.min(AttackScenarioAnalyzer.DEFAULT_TIME_STEP, scenarios.get(0).getTimeBound());
+		this.timeStepField.setText(Double.toString(initialTimeStep));
 
 		if (!scenarios.isEmpty()) {
 			this.scenarioList.addSelectionInterval(0, 0);
@@ -889,17 +933,18 @@ public class ScenarioComparisonViewer extends JPanel {
 			return;
 		}
 
-		TimeParams params = parseTimeParameters();
-		if (params == null) {
+		double timeStep = parseTimeStep();
+		if (Double.isNaN(timeStep)) {
 			return;
 		}
-		double timeBound = params.timeBound();
-		double timeStep = params.timeStep();
 
 		List<AttackScenario> analysisList;
 		List<PetriNetCacheKey> cacheKeys;
 		try {
 			List<TargetScenarioEntry> targets = buildSelectedTargetScenarios(selectedScenarios, selectedStrategies);
+			if (!validateTimeStepAgainstScenarios(timeStep, targets)) {
+				return;
+			}
 			analysisList = new ArrayList<>(targets.size());
 			cacheKeys = new ArrayList<>(targets.size());
 			for (TargetScenarioEntry target : targets) {
@@ -913,33 +958,46 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 
 		try {
-			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(analysisList, timeBound, timeStep);
-			displayResults(results, cacheKeys, timeBound, timeStep);
+			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(analysisList, timeStep);
+			displayResults(results, cacheKeys, timeStep);
 		} catch (RuntimeException ex) {
 			this.showingSelectionWarning = false;
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 		}
 	}
 
-	private @Nullable TimeParams parseTimeParameters() {
-		double timeBound;
+	private double parseTimeStep() {
 		double timeStep;
 		try {
-			timeBound = Double.parseDouble(this.timeBoundField.getText().trim());
 			timeStep = Double.parseDouble(this.timeStepField.getText().trim());
 		} catch (NumberFormatException ex) {
 			this.showingSelectionWarning = false;
-			this.statusBar.setText("Invalid numeric timeBound or timeStep.");
-			return null;
+			this.statusBar.setText("Invalid numeric timeStep.");
+			return Double.NaN;
 		}
 
-		if (!Double.isFinite(timeBound) || timeBound <= 0.0 || !Double.isFinite(timeStep) || timeStep <= 0.0 || timeStep > timeBound) {
+		if (!Double.isFinite(timeStep) || timeStep <= 0.0) {
 			this.showingSelectionWarning = false;
-			this.statusBar.setText("Invalid parameters: require 0 < timeStep <= timeBound.");
-			return null;
+			this.statusBar.setText("Invalid parameter: require timeStep > 0.");
+			return Double.NaN;
 		}
 
-		return new TimeParams(timeBound, timeStep);
+		return timeStep;
+	}
+
+	private boolean validateTimeStepAgainstScenarios(double timeStep, List<TargetScenarioEntry> targets) {
+		for (TargetScenarioEntry target : targets) {
+			AttackScenario scenario = target.scenario();
+			if (timeStep > scenario.getTimeBound()) {
+				this.showingSelectionWarning = false;
+				this.statusBar.setText(
+					"Invalid parameter: timeStep (" + timeStep + ") exceeds time bound ("
+						+ scenario.getTimeBound() + ") of " + scenario.getName() + "."
+				);
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private List<TargetScenarioEntry> buildSelectedTargetScenarios(
@@ -993,7 +1051,6 @@ public class ScenarioComparisonViewer extends JPanel {
 	private void displayResults(
 		List<ScenarioAnalysisResult> results,
 		List<PetriNetCacheKey> cacheKeys,
-		double timeBound,
 		double timeStep
 	) {
 		this.comparisonTableModel.setRowCount(0);
@@ -1009,7 +1066,7 @@ public class ScenarioComparisonViewer extends JPanel {
 			AttackScenario scenario = result.getScenario();
 			this.cachedPetriNets.put(cacheKeys.get(idx), result.getPetriNet());
 			this.cachedAnalysisResults.put(
-				new AnalysisCacheKey(cacheKeys.get(idx), timeBound, timeStep),
+				new AnalysisCacheKey(cacheKeys.get(idx), result.getTimeBound(), timeStep),
 				result
 			);
 
@@ -1017,6 +1074,7 @@ public class ScenarioComparisonViewer extends JPanel {
 				scenario.getName(),
 				scenario.getGraph().getName(),
 				result.getStrategyName(),
+				Double.toString(result.getTimeBound()),
 				String.format(Locale.US, "%.4f", Double.valueOf(result.getFinalGoalProbability())),
 				String.format(Locale.US, "%.4f", Double.valueOf(result.getFinalDetectedProbability())),
 				String.format(Locale.US, "%.4f", Double.valueOf(result.getFinalInProgressProbability())),
@@ -1039,9 +1097,20 @@ public class ScenarioComparisonViewer extends JPanel {
 		ScenarioAnalysisResult best = results.stream()
 			.max(Comparator.comparingDouble(result -> result.getFinalGoalProbability()))
 			.orElseThrow();
+		double minTimeBound = results.stream()
+			.mapToDouble(result -> result.getTimeBound())
+			.min()
+			.orElseThrow();
+		double maxTimeBound = results.stream()
+			.mapToDouble(result -> result.getTimeBound())
+			.max()
+			.orElseThrow();
+		String horizonText = Double.compare(minTimeBound, maxTimeBound) == 0
+			? "t = 0.." + Double.toString(maxTimeBound)
+			: "t = per-scenario (" + Double.toString(minTimeBound) + ".." + Double.toString(maxTimeBound) + ")";
 		this.showingSelectionWarning = false;
 		this.statusBar.setText(
-			"Analyzed " + results.size() + " scenario(s) for t = 0.." + Double.toString(timeBound)
+			"Analyzed " + results.size() + " scenario(s) for " + horizonText
 				+ ", dt = " + Double.toString(timeStep)
 				+ "  |  Best P(Goal): " + best.getScenario().getName()
 				+ String.format(Locale.US, " (%.4f)", Double.valueOf(best.getFinalGoalProbability()))
@@ -1172,25 +1241,28 @@ public class ScenarioComparisonViewer extends JPanel {
 			return;
 		}
 
-		TimeParams params = parseTimeParameters();
-		if (params == null) {
+		double timeStep = parseTimeStep();
+		if (Double.isNaN(timeStep)) {
 			return;
 		}
 
 		List<ScenarioAnalysisResult> results;
 		try {
 			List<TargetScenarioEntry> targets = buildSelectedTargetScenarios(selectedScenarios, selectedStrategies);
+			if (!validateTimeStepAgainstScenarios(timeStep, targets)) {
+				return;
+			}
 			results = new ArrayList<>(targets.size());
 			for (TargetScenarioEntry target : targets) {
 				AttackScenario scenario = target.scenario();
 				AnalysisCacheKey analysisKey = new AnalysisCacheKey(
 					target.cacheKey(),
-					params.timeBound(),
-					params.timeStep()
+					scenario.getTimeBound(),
+					timeStep
 				);
 				ScenarioAnalysisResult result = this.cachedAnalysisResults.computeIfAbsent(
 					analysisKey,
-					_ -> AttackScenarioAnalyzer.get().analyze(scenario, params.timeBound(), params.timeStep())
+					_ -> AttackScenarioAnalyzer.get().analyze(scenario, timeStep)
 				);
 				this.cachedPetriNets.putIfAbsent(target.cacheKey(), result.getPetriNet());
 				results.add(result);

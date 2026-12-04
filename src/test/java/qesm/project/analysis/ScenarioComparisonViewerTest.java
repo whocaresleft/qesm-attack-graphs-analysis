@@ -115,13 +115,13 @@ public class ScenarioComparisonViewerTest {
 		assertThat(selectedScenarioIndices()).containsExactly(0);
 		this.window.list("strategyList").requireItemCount(4);
 		assertThat(selectedStrategyClasses()).containsExactly(Random.class);
-		this.window.textBox("timeBoundField").requireText("10.0");
 		this.window.textBox("timeStepField").requireText("0.5");
 
 		this.window.table("comparisonTable").requireRowCount(1);
-		this.window.table("comparisonTable").requireColumnCount(9);
+		this.window.table("comparisonTable").requireColumnCount(10);
 		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(0), "Scenario - Random");
 		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(2), "Random");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(3), "10.0");
 
 		this.window.tabbedPane("chartsTabbedPane").requireTabTitles(
 			"P(Goal Reached)",
@@ -132,7 +132,7 @@ public class ScenarioComparisonViewerTest {
 		);
 		this.window.button("openPetriNetButton").requireEnabled();
 		this.window.button("openCriticalPointButton").requireEnabled();
-		assertThat(this.window.label("statusBar").text()).contains("Analyzed 1 scenario(s)");
+		assertThat(this.window.label("statusBar").text()).contains("Analyzed 1 scenario(s)", "t = 0..10.0", "dt = 0.5");
 	}
 
 	@Test
@@ -485,29 +485,83 @@ public class ScenarioComparisonViewerTest {
 	}
 
 	@Test
-	public void testCustomTimeBoundAndTimeStepInToolbarRecomputesAnalysis() {
-		this.window.textBox("timeBoundField").setText("15.0");
+	public void testCustomTimeStepInToolbarRecomputesAnalysisUsingScenarioTimeBound() {
 		this.window.textBox("timeStepField").setText("1.0");
 		this.window.button("runAnalysisButton").click();
 
-		assertThat(this.window.label("statusBar").text()).contains("t = 0..15.0", "dt = 1.0");
+		assertThat(this.window.label("statusBar").text()).contains("t = 0..10.0", "dt = 1.0");
 		this.window.table("comparisonTable").requireRowCount(1);
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(3), "10.0");
 	}
 
 	@Test
-	public void testInvalidTimeBoundOrTimeStepUpdatesStatusBarWithoutCrashing() {
-		this.window.textBox("timeBoundField").setText("-5");
+	public void testInvalidTimeStepUpdatesStatusBarWithoutCrashing() {
+		this.window.textBox("timeStepField").setText("-5");
 		this.window.button("runAnalysisButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("Invalid");
 
-		this.window.textBox("timeBoundField").setText("5.0");
-		this.window.textBox("timeStepField").setText("10.0");
+		this.window.textBox("timeStepField").setText("15.0");
 		this.window.button("runAnalysisButton").click();
-		assertThat(this.window.label("statusBar").text()).contains("Invalid");
+		assertThat(this.window.label("statusBar").text()).contains("Invalid", "10.0");
 
-		this.window.textBox("timeBoundField").setText("abc");
+		this.window.textBox("timeStepField").setText("abc");
 		this.window.button("runAnalysisButton").click();
 		assertThat(this.window.label("statusBar").text()).contains("Invalid numeric");
+	}
+
+	@Test
+	public void testMixedScenarioTimeBoundsAnalyzeEachScenarioToItsOwnHorizon() {
+		this.window.cleanUp();
+		AttackScenario shortHorizon = createScenario(
+			uuid("61"),
+			"Short Horizon",
+			this.graph,
+			new Random(),
+			6.0,
+			this.accessA1,
+			this.goalG1
+		);
+		AttackScenario longHorizon = createScenario(
+			uuid("62"),
+			"Long Horizon",
+			this.graph,
+			new Greedy(),
+			15.0,
+			this.accessA1,
+			this.goalG1
+		);
+		this.window = openViewerFrame(List.of(shortHorizon, longHorizon));
+
+		this.window.table("comparisonTable").requireRowCount(1);
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(3), "6.0");
+		assertThat(this.window.label("statusBar").text()).contains("t = 0..6.0");
+
+		this.window.button("selectAllScenariosButton").click();
+		this.window.button("runAnalysisButton").click();
+
+		this.window.table("comparisonTable").requireRowCount(4);
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(0), "Short Horizon");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(3), "6.0");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(1).column(0), "Long Horizon");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(1).column(3), "15.0");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(2).column(0), "Short Horizon");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(2).column(3), "6.0");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(3).column(0), "Long Horizon");
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(3).column(3), "15.0");
+		assertThat(this.window.label("statusBar").text()).contains("t = per-scenario (6.0..15.0)");
+
+		// Deselect scenario 0 so only Long Horizon (T=15.0) remains
+		this.window.list("scenarioList").clickItem(0);
+		this.window.button("runAnalysisButton").click();
+		this.window.table("comparisonTable").requireRowCount(1);
+		this.window.table("comparisonTable").requireCellValue(TableCell.row(0).column(3), "15.0");
+		assertThat(this.window.label("statusBar").text()).contains("t = 0..15.0");
+
+		this.window.button("openCriticalPointButton").click();
+		FrameFixture criticalWindow = WindowFinder.findFrame("criticalPointAnalysisFrame").using(this.window.robot());
+		criticalWindow.requireVisible();
+		assertThat(criticalWindow.label("criticalSummaryLabel").text()).contains("T=15.0");
+		criticalWindow.close();
 	}
 
 	@Test
@@ -690,12 +744,24 @@ public class ScenarioComparisonViewerTest {
 		Access initialAccess,
 		Goal... targets
 	) {
+		return createScenario(scenarioUuid, name, graph, strategy, 10.0, initialAccess, targets);
+	}
+
+	private static AttackScenario createScenario(
+		UUID scenarioUuid,
+		String name,
+		AttackGraph graph,
+		AttackStrategy strategy,
+		double timeBound,
+		Access initialAccess,
+		Goal... targets
+	) {
 		AttackScenarioBuilder builder = AttackScenarioBuilder.create()
 			.withUuid(scenarioUuid)
 			.withName(name)
 			.withGraph(graph)
 			.withGoalCombination(GoalCombination.ANY)
-			.withTimeBound(10.0)
+			.withTimeBound(timeBound)
 			.withStrategy(strategy)
 			.withFailCondition(AnyDetection.get())
 			.addVertexToInitialMarking(initialAccess);

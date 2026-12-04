@@ -182,6 +182,26 @@ public class AttackScenarioAnalyzerTest {
 	}
 
 	@Test
+	public void testAnalyzeAndAnalyzeAllUseEachScenariosOwnTimeBound() {
+		AttackScenario shortScenario = buildScenario("ShortHorizon", new Random(), AnyDetection.get(), 6.0, this.accessA1);
+		AttackScenario longScenario = buildScenario("LongHorizon", new Greedy(), AnyDetection.get(), 15.0, this.accessA1);
+
+		ScenarioAnalysisResult singleResult = this.analyzer.analyze(shortScenario, 1.5);
+		assertThat(singleResult.getTimeBound()).isEqualTo(6.0);
+		assertThat(singleResult.getTimeStep()).isEqualTo(1.5);
+		assertThat(singleResult.getTimePoints()).containsExactly(0.0, 1.5, 3.0, 4.5, 6.0);
+
+		List<ScenarioAnalysisResult> mixedResults = this.analyzer.analyzeAll(List.of(shortScenario, longScenario), 1.5);
+		assertThat(mixedResults).hasSize(2);
+		ScenarioAnalysisResult shortResult = mixedResults.get(0);
+		ScenarioAnalysisResult longResult = mixedResults.get(1);
+		assertThat(shortResult.getTimeBound()).isEqualTo(6.0);
+		assertThat(shortResult.getTimePoints()[shortResult.getTimePoints().length - 1]).isCloseTo(6.0, within(EPSILON));
+		assertThat(longResult.getTimeBound()).isEqualTo(15.0);
+		assertThat(longResult.getTimePoints()[longResult.getTimePoints().length - 1]).isCloseTo(15.0, within(EPSILON));
+	}
+
+	@Test
 	public void testAnalyzeShippedScadaAdversaryOrganizationsReflectsInsiderAdvantage() {
 		List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(Path.of("src/main/resources/examples"));
 		AttackScenario scadaInsider = scenarios.get(0);
@@ -433,6 +453,8 @@ public class AttackScenarioAnalyzerTest {
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyze(null, 10.0, 1.0));
 		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyze(null, 1.0));
+		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyze(scenario, 0.0, 0.5));
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyze(scenario, Double.NaN, 0.5));
@@ -443,9 +465,19 @@ public class AttackScenarioAnalyzerTest {
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyze(scenario, 10.0, 12.0));
 		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyze(scenario, 0.0));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyze(scenario, 12.0));
+		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyzeAll(null, 10.0, 1.0));
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyzeAll(List.of(scenario), -1.0, 1.0));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyzeAll(null, 1.0));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyzeAll(List.of(), 0.0));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyzeAll(List.of(scenario), 12.0));
 	}
 
 	private AttackScenario buildScenario(
