@@ -40,7 +40,7 @@ import qesm.project.scenario.strategy.AttackStrategy;
 /**
  * Maps an {@link AttackScenario} to a SIRIO GSPN ({@link AttackScenarioPetriNet}).
  * <p>
- * Mapping rules (see the project specification, sections 3.1.1 and 3.1.2):
+ * Mapping rules:
  * <ul>
  *   <li>Every vertex becomes a place, marked with one token if it belongs to the initial marking.
  *       Vertices are never consumed: steps read them through a precondition plus a postcondition.</li>

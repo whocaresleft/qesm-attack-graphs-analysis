@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -13,6 +14,7 @@ import qesm.project.graph.vertex.Vertex;
 import qesm.project.scenario.exception.EmptyScenarioTargetsException;
 import qesm.project.scenario.exception.InvalidScenarioTimeBoundException;
 import qesm.project.scenario.exception.MissingScenarioAttributeException;
+import qesm.project.scenario.exception.TargetNotGoalException;
 import qesm.project.scenario.exception.UnresolvedScenarioVertexException;
 import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.goalcombination.GoalCombination;
@@ -136,6 +138,7 @@ public class AttackScenarioBuilder {
 	private void tryFixNulls() throws MissingScenarioAttributeException {
 		if (uuid == null) uuid = UUID.randomUUID();
 		if (name == null) name = "Scenario@" + uuid.toString();
+		if (goalsRequired == null) goalsRequired = GoalCombination.ANY;
 		if (graph == null) throw new MissingScenarioAttributeException("graph");
 		if (strategy == null) throw new MissingScenarioAttributeException("strategy");
 		if (failCondition == null) throw new MissingScenarioAttributeException("failCondition");
@@ -151,11 +154,22 @@ public class AttackScenarioBuilder {
 	
 	private void validateTargets() throws EmptyScenarioTargetsException, UnresolvedScenarioVertexException {
 		if (targets.isEmpty()) throw new EmptyScenarioTargetsException();
-		validateVerticesInGraph(graph, targets.keySet());
+		validateVerticesInGraph(graph, targets.keySet(), Goal.class);
 	}
 	
 	private static void validateVerticesInGraph(AttackGraph graph, Collection<UUID> uuids) throws UnresolvedScenarioVertexException {
 		uuids.forEach(uuid -> { if (graph.getVertexByUuid(uuid).isEmpty()) throw new UnresolvedScenarioVertexException(uuid); });
+	}
+	
+	private static void validateVerticesInGraph(AttackGraph graph, Collection<UUID> uuids, Class<? extends Vertex> requiredClass) throws UnresolvedScenarioVertexException {
+		uuids.forEach(uuid -> {
+			Optional<Vertex> optV = graph.getVertexByUuid(uuid);
+			if (optV.isEmpty()) throw new UnresolvedScenarioVertexException(uuid);
+			else {
+				Vertex v = optV.get();
+				if (!(v.getClass() == requiredClass)) { throw new TargetNotGoalException(uuid); }
+			}
+		});
 	}
 	
 	@Override

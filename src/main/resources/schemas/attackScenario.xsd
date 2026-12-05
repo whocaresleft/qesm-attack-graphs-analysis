@@ -81,7 +81,6 @@
     <xs:simpleType name="TimeBoundType">
         <xs:restriction base="xs:double">
             <xs:minExclusive value="0"/>
-            <xs:maxExclusive value="INF"/>
         </xs:restriction>
     </xs:simpleType>
 </xs:schema>
