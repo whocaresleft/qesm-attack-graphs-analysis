@@ -216,16 +216,19 @@ public class ScenarioComparisonViewerTest {
 		this.window.list("scenarioList").clickItem(2);
 		assertThat(selectedScenarioIndices()).containsExactly(0, 2);
 		assertThat(selectedStrategyClasses()).containsExactlyInAnyOrder(Random.class, Cautious.class);
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 2 scenario(s) and 2 strategy(ies) selected");
 
 		// Clicking index 1 (Greedy) must keep 0 and 2 selected and add Greedy below
 		this.window.list("scenarioList").clickItem(1);
 		assertThat(selectedScenarioIndices()).containsExactly(0, 1, 2);
 		assertThat(selectedStrategyClasses()).containsExactlyInAnyOrder(Random.class, Greedy.class, Cautious.class);
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 3 scenario(s) and 3 strategy(ies) selected");
 
 		// Clicking index 2 again toggles ONLY index 2 off and removes Cautious
 		this.window.list("scenarioList").clickItem(2);
 		assertThat(selectedScenarioIndices()).containsExactly(0, 1);
 		assertThat(selectedStrategyClasses()).containsExactlyInAnyOrder(Random.class, Greedy.class);
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 2 scenario(s) and 2 strategy(ies) selected");
 
 		// Running analysis evaluates the 2 selected scenarios with their assigned strategies
 		this.window.button("runAnalysisButton").click();
@@ -285,6 +288,12 @@ public class ScenarioComparisonViewerTest {
 		this.window.button("openPetriNetButton").requireEnabled();
 		this.window.button("openCriticalPointButton").requireEnabled();
 		assertThat(this.window.label("statusBar").text()).contains("Ready: 1 scenario(s) and 1 strategy(ies) selected");
+
+		// Add index 1 (Greedy) and an extra strategy (LowHangingFruit) -> status bar counts must update live
+		this.window.list("scenarioList").clickItem(1);
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 2 scenario(s) and 2 strategy(ies) selected");
+		this.window.list("strategyList").clickItem(strategyIndexOf(LowHangingFruit.class));
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 2 scenario(s) and 3 strategy(ies) selected");
 	}
 
 	@Test
@@ -353,6 +362,7 @@ public class ScenarioComparisonViewerTest {
 		assertThat(selectedStrategyClasses()).containsExactlyInAnyOrder(Random.class, Greedy.class, Cautious.class);
 		this.window.button("openPetriNetButton").requireEnabled();
 		this.window.button("openCriticalPointButton").requireEnabled();
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 3 scenario(s) and 3 strategy(ies) selected");
 
 		this.window.button("clearStrategiesButton").click();
 		this.window.list("strategyList").requireNoSelection();
@@ -369,6 +379,7 @@ public class ScenarioComparisonViewerTest {
 		);
 		this.window.button("openPetriNetButton").requireEnabled();
 		this.window.button("openCriticalPointButton").requireEnabled();
+		assertThat(this.window.label("statusBar").text()).contains("Ready: 3 scenario(s) and 4 strategy(ies) selected");
 	}
 
 	@Test

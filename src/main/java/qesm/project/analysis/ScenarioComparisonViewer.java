@@ -164,7 +164,6 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final Set<Class<? extends AttackStrategy>> previousSelectedStrategies = new LinkedHashSet<>();
 	private final Set<Class<? extends AttackStrategy>> manuallySelectedStrategies = new HashSet<>();
 	private boolean syncingStrategies = false;
-	private boolean showingSelectionWarning = false;
 
 	private final Map<PetriNetCacheKey, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
 	private final Map<AnalysisCacheKey, ScenarioAnalysisResult> cachedAnalysisResults = new LinkedHashMap<>();
@@ -772,7 +771,6 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.folderPathField.setText(nextDir.toAbsolutePath().normalize().toString());
 			setScenarios(loaded);
 		} catch (RuntimeException ex) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Failed to load folder: " + ex.getMessage());
 			JOptionPane.showMessageDialog(
 				this,
@@ -788,7 +786,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		if (count > 0) {
 			this.scenarioList.addSelectionInterval(0, count - 1);
 		} else {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("No scenarios available to select.");
 		}
 	}
@@ -801,7 +798,6 @@ public class ScenarioComparisonViewer extends JPanel {
 			}
 			this.strategyList.addSelectionInterval(0, count - 1);
 		} else {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("No strategies available to select.");
 		}
 	}
@@ -888,16 +884,12 @@ public class ScenarioComparisonViewer extends JPanel {
 			return;
 		}
 		if (noScenarioSelected && noStrategySelected) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("No scenario or strategy selected. Select at least one scenario and one strategy to analyze.");
 		} else if (noScenarioSelected) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("No scenario selected. Select at least one scenario to analyze.");
 		} else if (noStrategySelected) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("No strategy selected. Select at least one strategy to analyze.");
-		} else if (this.showingSelectionWarning) {
-			this.showingSelectionWarning = false;
+		} else {
 			int scenarioCount = this.scenarioList.getSelectedIndices().length;
 			int strategyCount = this.strategyList.getSelectedIndices().length;
 			this.statusBar.setText(
@@ -909,7 +901,6 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private void runSelectedAnalysis() {
 		if (this.scenarioListModel.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("No scenarios available to analyze.");
 			return;
 		}
@@ -918,17 +909,14 @@ public class ScenarioComparisonViewer extends JPanel {
 		List<Class<? extends AttackStrategy>> selectedStrategies = this.strategyList.getSelectedValuesList();
 
 		if (selectedScenarios.isEmpty() && selectedStrategies.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select at least one scenario and at least one strategy to analyze.");
 			return;
 		}
 		if (selectedScenarios.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select at least one scenario to analyze.");
 			return;
 		}
 		if (selectedStrategies.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select at least one strategy to analyze.");
 			return;
 		}
@@ -952,7 +940,6 @@ public class ScenarioComparisonViewer extends JPanel {
 				cacheKeys.add(target.cacheKey());
 			}
 		} catch (RuntimeException ex) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 			return;
 		}
@@ -961,7 +948,6 @@ public class ScenarioComparisonViewer extends JPanel {
 			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(analysisList, timeStep);
 			displayResults(results, cacheKeys, timeStep);
 		} catch (RuntimeException ex) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 		}
 	}
@@ -971,13 +957,11 @@ public class ScenarioComparisonViewer extends JPanel {
 		try {
 			timeStep = Double.parseDouble(this.timeStepField.getText().trim());
 		} catch (NumberFormatException ex) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Invalid numeric timeStep.");
 			return Double.NaN;
 		}
 
 		if (!Double.isFinite(timeStep) || timeStep <= 0.0) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Invalid parameter: require timeStep > 0.");
 			return Double.NaN;
 		}
@@ -989,7 +973,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		for (TargetScenarioEntry target : targets) {
 			AttackScenario scenario = target.scenario();
 			if (timeStep > scenario.getTimeBound()) {
-				this.showingSelectionWarning = false;
 				this.statusBar.setText(
 					"Invalid parameter: timeStep (" + timeStep + ") exceeds time bound ("
 						+ scenario.getTimeBound() + ") of " + scenario.getName() + "."
@@ -1108,7 +1091,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		String horizonText = Double.compare(minTimeBound, maxTimeBound) == 0
 			? "t = 0.." + Double.toString(maxTimeBound)
 			: "t = per-scenario (" + Double.toString(minTimeBound) + ".." + Double.toString(maxTimeBound) + ")";
-		this.showingSelectionWarning = false;
 		this.statusBar.setText(
 			"Analyzed " + results.size() + " scenario(s) for " + horizonText
 				+ ", dt = " + Double.toString(timeStep)
@@ -1165,7 +1147,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		if (this.detectionBreakdownChart != null) {
 			this.detectionBreakdownChart.setTitle("Detection Breakdown by Cause");
 		}
-		this.showingSelectionWarning = true;
 		this.statusBar.setText(statusMessage);
 	}
 
@@ -1218,7 +1199,6 @@ public class ScenarioComparisonViewer extends JPanel {
 				petriNets.add(net);
 			}
 		} catch (RuntimeException ex) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Could not open Petri net viewer: " + ex.getMessage());
 			return;
 		}
@@ -1268,7 +1248,6 @@ public class ScenarioComparisonViewer extends JPanel {
 				results.add(result);
 			}
 		} catch (RuntimeException ex) {
-			this.showingSelectionWarning = false;
 			this.statusBar.setText("Could not open Critical Point Analysis: " + ex.getMessage());
 			return;
 		}
@@ -1291,17 +1270,14 @@ public class ScenarioComparisonViewer extends JPanel {
 		String actionSuffix
 	) {
 		if (selectedScenarios.isEmpty() && selectedStrategies.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select a scenario and a strategy first " + actionSuffix + ".");
 			return false;
 		}
 		if (selectedScenarios.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select a scenario first " + actionSuffix + ".");
 			return false;
 		}
 		if (selectedStrategies.isEmpty()) {
-			this.showingSelectionWarning = true;
 			this.statusBar.setText("Select at least one strategy first " + actionSuffix + ".");
 			return false;
 		}
