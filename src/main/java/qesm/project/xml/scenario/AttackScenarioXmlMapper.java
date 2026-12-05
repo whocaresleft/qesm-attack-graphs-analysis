@@ -73,6 +73,7 @@ public class AttackScenarioXmlMapper {
 		return goal;
 	}
 	
+	@SuppressWarnings("null")
 	private static AttackStrategy toAttackStrategy(String as) {
 		if (as == null) throw new XmlMappingException("Attack strategy is null");
 		String normalized = normalizeStrategyName(as);
