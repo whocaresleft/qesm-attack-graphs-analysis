@@ -3,7 +3,6 @@ package qesm.project.xml.scenario;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import qesm.project.common.GoalCombination;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
@@ -16,6 +15,7 @@ import qesm.project.scenario.exception.UnresolvedScenarioVertexException;
 import qesm.project.scenario.failcondition.AnyDetection;
 import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.failcondition.NeverFail;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 import qesm.project.scenario.strategy.Cautious;
 import qesm.project.scenario.strategy.Greedy;

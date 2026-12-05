@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import qesm.project.common.GoalCombination;
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
@@ -16,6 +15,7 @@ import qesm.project.scenario.exception.InvalidScenarioTimeBoundException;
 import qesm.project.scenario.exception.MissingScenarioAttributeException;
 import qesm.project.scenario.exception.UnresolvedScenarioVertexException;
 import qesm.project.scenario.failcondition.FailCondition;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 
 public class AttackScenarioBuilder {

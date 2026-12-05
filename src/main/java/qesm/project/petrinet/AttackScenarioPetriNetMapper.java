@@ -22,7 +22,6 @@ import org.oristool.petrinet.Transition;
 
 import qesm.project.common.Distribution;
 import qesm.project.common.Exponential;
-import qesm.project.common.GoalCombination;
 import qesm.project.graph.step.Requirement;
 import qesm.project.graph.step.Step;
 import qesm.project.graph.vertex.Access;
@@ -35,6 +34,7 @@ import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.failcondition.AnyDetection;
 import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.failcondition.NeverFail;
+import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 
 /**
