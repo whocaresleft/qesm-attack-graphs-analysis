@@ -1,5 +1,7 @@
 package qesm.project.xml.scenario;
 
+import java.util.Locale;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -18,10 +20,6 @@ import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.failcondition.NeverFail;
 import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
-import qesm.project.scenario.strategy.Cautious;
-import qesm.project.scenario.strategy.Greedy;
-import qesm.project.scenario.strategy.LowHangingFruit;
-import qesm.project.scenario.strategy.Random;
 import qesm.project.xml.XmlHelper;
 import qesm.project.xml.exception.XmlMappingException;
 import qesm.project.xml.scenario.dto.AttackScenarioXml;
@@ -77,13 +75,16 @@ public class AttackScenarioXmlMapper {
 	
 	private static AttackStrategy toAttackStrategy(String as) {
 		if (as == null) throw new XmlMappingException("Attack strategy is null");
-		return switch (as.trim().toLowerCase()) {
-			case "greedy" -> new Greedy();
-			case "cautious" -> new Cautious();
-			case "low-hanging-fruit" -> new LowHangingFruit();
-			case "random" -> new Random();
-			default -> throw new XmlMappingException("Strategy unknown: " + as);
-		};
+		String normalized = normalizeStrategyName(as);
+		return ServiceLoader.load(AttackStrategy.class).stream()
+			.filter(provider -> normalizeStrategyName(provider.type().getSimpleName()).equals(normalized))
+			.findFirst()
+			.map(ServiceLoader.Provider::get)
+			.orElseThrow(() -> new XmlMappingException("Strategy unknown: " + as));
+	}
+
+	private static String normalizeStrategyName(String name) {
+		return name.trim().replaceAll("[-_\\s]+", "").toLowerCase(Locale.ROOT);
 	}
 	
 	private static FailCondition toFailCondition(FailConditionXml failCondition) throws XmlMappingException {

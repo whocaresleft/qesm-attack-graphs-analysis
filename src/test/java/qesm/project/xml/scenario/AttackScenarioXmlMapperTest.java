@@ -139,6 +139,16 @@ public class AttackScenarioXmlMapperTest {
 				.isThrownBy(() -> mapper.toAttackScenario(xml, graph))
 				.withMessage(expectedErrorMessage);
 		}
+
+		@Test
+		void unknownStrategyViaServiceLoaderThrowsXmlMappingException() {
+			AttackScenarioXml xml = AttackScenarioXmlLoader.get().load(resource("01-valid-minimal.xml"));
+			xml.strategy = "non-existent-strategy";
+
+			assertThatExceptionOfType(XmlMappingException.class)
+				.isThrownBy(() -> mapper.toAttackScenario(xml, graph))
+				.withMessage("Error while mapping: Strategy unknown: non-existent-strategy");
+		}
 	}
 	
 	private static Path resource(String name) {
