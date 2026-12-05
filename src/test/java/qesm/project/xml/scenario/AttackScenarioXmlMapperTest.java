@@ -112,6 +112,14 @@ public class AttackScenarioXmlMapperTest {
 				.singleElement()
 				.satisfies(goal -> assertThat(scenario.getGraph().getVertexByUuid(XmlHelper.parseUuid("00000000-0000-0000-0000-0000000000e1"))).contains(goal));
 		}
+
+		@Test
+		void xmlScenario08InfiniteTimeBound() {
+			AttackScenario scenario = mapper.toAttackScenario(AttackScenarioXmlLoader.get().load(resource("08-valid-infinite-timebound.xml")), graph);
+			assertThat(scenario).isNotNull();
+			assertThat(scenario.getTimeBound()).isEqualTo(Double.POSITIVE_INFINITY);
+			assertThat(scenario.getFailCondition()).isExactlyInstanceOf(NeverFail.class);
+		}
 	}
 	
 	@Nested

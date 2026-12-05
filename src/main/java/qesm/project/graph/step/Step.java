@@ -8,7 +8,7 @@ import java.util.UUID;
 
 import qesm.project.common.Distribution;
 
-public class Step {
+public final class Step {
 
 	private final UUID uuid;
 	private final String name;

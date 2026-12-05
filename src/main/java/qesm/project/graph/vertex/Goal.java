@@ -7,7 +7,7 @@ import qesm.project.common.Distribution;
 import qesm.project.graph.step.Outcome;
 import qesm.project.graph.step.Requirement;
 
-public class Goal extends Vertex implements Requirement, Outcome {
+public final class Goal extends Vertex implements Requirement, Outcome {
 
 	private final double value;
 	private final Distribution detectionTime;

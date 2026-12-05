@@ -20,7 +20,7 @@ import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 
-public class AttackScenarioBuilder {
+public final class AttackScenarioBuilder {
 	
 	private UUID uuid;
 	private String name;
@@ -127,12 +127,12 @@ public class AttackScenarioBuilder {
 		return this;
 	}
 	
-	public AttackScenario build() throws MissingScenarioAttributeException, InvalidScenarioTimeBoundException, EmptyScenarioTargetsException, UnresolvedScenarioVertexException {
+	public AttackScenario build() throws MissingScenarioAttributeException, InvalidScenarioTimeBoundException, EmptyScenarioTargetsException, UnresolvedScenarioVertexException, TargetNotGoalException {
 		tryFixNulls();
 		validateTimeBound();
 		validateInitialMarking();
 		validateTargets();
-		return AttackScenario.create(uuid, name, graph, initialMarking, targets, goalsRequired, strategy, timeBound, failCondition);
+		return AttackScenario.create(uuid, name, graph, new HashMap<>(initialMarking), new HashMap<>(targets), goalsRequired, strategy, timeBound, failCondition);
 	}
 	
 	private void tryFixNulls() throws MissingScenarioAttributeException {
@@ -152,7 +152,7 @@ public class AttackScenarioBuilder {
 		validateVerticesInGraph(graph, initialMarking.keySet());
 	}
 	
-	private void validateTargets() throws EmptyScenarioTargetsException, UnresolvedScenarioVertexException {
+	private void validateTargets() throws EmptyScenarioTargetsException, UnresolvedScenarioVertexException, TargetNotGoalException {
 		if (targets.isEmpty()) throw new EmptyScenarioTargetsException();
 		validateVerticesInGraph(graph, targets.keySet(), Goal.class);
 	}
@@ -161,14 +161,12 @@ public class AttackScenarioBuilder {
 		uuids.forEach(uuid -> { if (graph.getVertexByUuid(uuid).isEmpty()) throw new UnresolvedScenarioVertexException(uuid); });
 	}
 	
-	private static void validateVerticesInGraph(AttackGraph graph, Collection<UUID> uuids, Class<? extends Vertex> requiredClass) throws UnresolvedScenarioVertexException {
+	private static void validateVerticesInGraph(AttackGraph graph, Collection<UUID> uuids, Class<? extends Vertex> requiredClass) throws UnresolvedScenarioVertexException, TargetNotGoalException {
 		uuids.forEach(uuid -> {
 			Optional<Vertex> optV = graph.getVertexByUuid(uuid);
 			if (optV.isEmpty()) throw new UnresolvedScenarioVertexException(uuid);
-			else {
-				Vertex v = optV.get();
-				if (!(v.getClass() == requiredClass)) { throw new TargetNotGoalException(uuid); }
-			}
+			Vertex v = optV.get();
+			if (!requiredClass.isInstance(v)) { throw new TargetNotGoalException(uuid); }
 		});
 	}
 	

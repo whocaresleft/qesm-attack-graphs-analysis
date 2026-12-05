@@ -13,7 +13,7 @@
                 <xs:element name="targets" type="TargetsType"/>
                 <!-- UML: -initialMarking 0..* -->
                 <xs:element name="initialMarking" type="InitialMarkingType" minOccurs="0"/>
-                <!-- UML: -failConditions 1..* -->
+                <!-- UML: -failCondition 1 -->
                 <xs:element name="failCondition" type="FailConditionType"/>
             </xs:sequence>
             <xs:attribute name="uuid"          type="xs:string"            use="required"/>
@@ -59,7 +59,7 @@
 	    </xs:restriction>
 	</xs:simpleType>
 
-    <!-- UML: Strategy, con Greedy, Cautious, Random (il tuo mapper aggiunge low-hanging-fruit) -->
+    <!-- UML: AttackStrategy (Greedy, Cautious, LowHangingFruit, Random) -->
     <xs:simpleType name="StrategyType">
         <xs:restriction base="xs:token">
             <xs:enumeration value="greedy"/>
@@ -77,7 +77,7 @@
         </xs:restriction>
     </xs:simpleType>
 
-    <!-- UML: timeBound: double. Positivo e finito (NaN fallisce i facet di range) -->
+    <!-- UML: timeBound: double. Strettamente positivo o INF (NaN fallisce i facet di range) -->
     <xs:simpleType name="TimeBoundType">
         <xs:restriction base="xs:double">
             <xs:minExclusive value="0"/>

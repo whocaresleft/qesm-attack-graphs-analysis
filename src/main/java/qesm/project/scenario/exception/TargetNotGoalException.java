@@ -4,12 +4,12 @@ import java.util.UUID;
 
 public class TargetNotGoalException extends RuntimeException {
 
-	private static final long serialVersionUID = 4416710116347400203L;
+	private static final long serialVersionUID = 4416710116347400205L;
 
 	private final UUID uuid;
 
 	public TargetNotGoalException(UUID uuid) {
-		super("Vertex is not in a goal in the graph");
+		super("Vertex is not a goal in the graph");
 		this.uuid = uuid;
 	}
 

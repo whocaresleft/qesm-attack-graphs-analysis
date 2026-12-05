@@ -81,7 +81,7 @@ public final class AttackGraphBuilder {
 		fixNulls();
 		validateStepsVertices();
 		validateAcyclic();
-		return AttackGraph.create(uuid, name, steps, vertices);
+		return AttackGraph.create(uuid, name, new HashMap<>(steps), new HashMap<>(vertices));
 	}
 	
 	private Vertex getVertexByUuid(UUID vertexUuid) {
@@ -108,11 +108,11 @@ public final class AttackGraphBuilder {
 		Map<UUID, List<Step>> vertexToRequiringSteps = new HashMap<>();
 		for (Step step : steps.values())
 			for (Requirement req : step.getRequires())
-				vertexToRequiringSteps.computeIfAbsent(((Vertex)req).getUuid(), _ -> new ArrayList<>()).add(step);
+				vertexToRequiringSteps.computeIfAbsent(req.getUuid(), _ -> new ArrayList<>()).add(step);
 
 		for (Step first : steps.values()) {
 			for (Outcome out : first.getProduces()) {
-				List<Step> consumers = vertexToRequiringSteps.getOrDefault(((Vertex)out).getUuid(), Collections.emptyList());
+				List<Step> consumers = vertexToRequiringSteps.getOrDefault(out.getUuid(), Collections.emptyList());
 				
 				for (Step second : consumers)
 					adjacencyList.get(first).add(second);

@@ -12,7 +12,7 @@ import qesm.project.graph.exception.NegativeStepProbabilityException;
 import qesm.project.graph.exception.StepProbabilitySumOverOneException;
 import qesm.project.graph.exception.StepProbabilitySumUnderOneException;
 
-public class StepBuilder {
+public final class StepBuilder {
 	
 	private UUID uuid;
 	private String name;
@@ -103,7 +103,7 @@ public class StepBuilder {
 	public Step build() throws MissingStepDurationException, NegativeStepProbabilityException, StepProbabilitySumOverOneException, StepProbabilitySumUnderOneException {
 		tryFixNulls();
 		validateProbabilities(successProbability, failureProbability, failureDetectedProbability);
-		return Step.create(uuid, name, successProbability, failureProbability, failureDetectedProbability, duration, detectionTime, requires, produces);
+		return Step.create(uuid, name, successProbability, failureProbability, failureDetectedProbability, duration, detectionTime, new HashMap<>(requires), new HashMap<>(produces));
 	}
 	
 	private void tryFixNulls() throws MissingStepDurationException {
@@ -122,6 +122,6 @@ public class StepBuilder {
 		double epsilon = 1e-6;
 		
 		if (sum > 1.0 + epsilon) throw new StepProbabilitySumOverOneException(sum);
-		if (sum < 1.0 - epsilon) throw new StepProbabilitySumUnderOneException(sum);
+		if (Double.isNaN(sum) || sum < 1.0 - epsilon) throw new StepProbabilitySumUnderOneException(sum);
 	}
 }

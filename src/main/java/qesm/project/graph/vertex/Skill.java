@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import qesm.project.graph.step.Requirement;
 
-public class Skill extends Vertex implements Requirement {
+public final class Skill extends Vertex implements Requirement {
 
 	private Skill(UUID uuid, String name) {
 		super(uuid, name);

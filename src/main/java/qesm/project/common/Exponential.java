@@ -12,7 +12,7 @@ public final class Exponential implements Distribution {
 	}
 
 	public static Exponential fromRate(double rate) throws InvalidDistributionRateException {
-		if (rate <= 0 || Double.isInfinite(rate)) throw new InvalidDistributionRateException(rate);
+		if (rate <= 0 || Double.isInfinite(rate) || Double.isNaN(rate)) throw new InvalidDistributionRateException(rate);
 		return new Exponential(rate);
 	}
 	

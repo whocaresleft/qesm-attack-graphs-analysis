@@ -13,7 +13,7 @@ import qesm.project.scenario.failcondition.FailCondition;
 import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
 
-public class AttackScenario {
+public final class AttackScenario {
 	
 	private final UUID uuid;
 	private final String name;

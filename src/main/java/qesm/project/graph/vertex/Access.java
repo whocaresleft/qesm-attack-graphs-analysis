@@ -7,7 +7,7 @@ import qesm.project.common.Distribution;
 import qesm.project.graph.step.Outcome;
 import qesm.project.graph.step.Requirement;
 
-public class Access extends Vertex implements Requirement, Outcome {
+public final class Access extends Vertex implements Requirement, Outcome {
 	
 	private final Distribution detectionTime;
 	

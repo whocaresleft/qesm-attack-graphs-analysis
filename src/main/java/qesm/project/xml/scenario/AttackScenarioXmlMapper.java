@@ -11,6 +11,7 @@ import qesm.project.scenario.AttackScenarioBuilder;
 import qesm.project.scenario.exception.EmptyScenarioTargetsException;
 import qesm.project.scenario.exception.InvalidScenarioTimeBoundException;
 import qesm.project.scenario.exception.MissingScenarioAttributeException;
+import qesm.project.scenario.exception.TargetNotGoalException;
 import qesm.project.scenario.exception.UnresolvedScenarioVertexException;
 import qesm.project.scenario.failcondition.AnyDetection;
 import qesm.project.scenario.failcondition.FailCondition;
@@ -60,7 +61,7 @@ public class AttackScenarioXmlMapper {
 		try {
 			return scenarioBuilder.build();
 		} catch (MissingScenarioAttributeException | InvalidScenarioTimeBoundException | EmptyScenarioTargetsException
-				| UnresolvedScenarioVertexException e) {
+				| UnresolvedScenarioVertexException | TargetNotGoalException e) {
 			throw new XmlMappingException(e.getMessage(), e);
 		}
 	}
@@ -86,7 +87,7 @@ public class AttackScenarioXmlMapper {
 	}
 	
 	private static FailCondition toFailCondition(FailConditionXml failCondition) throws XmlMappingException {
-		if (failCondition == null || failCondition.type == null) return NeverFail.get();
+		if (failCondition == null || failCondition.type == null) throw new XmlMappingException("FailCondition is required");
 		return switch (failCondition.type.trim().toLowerCase()) {
 			case "neverfail" -> NeverFail.get();
 			case "anydetection" -> AnyDetection.get();

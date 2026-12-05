@@ -18,8 +18,8 @@ public class AttackScenarioXml {
 	@XmlAttribute(required = true) public String uuid;
 	@XmlAttribute(required = true) public String name;
 	@XmlAttribute(required = true) public String strategy;
-	@XmlAttribute public String goalsRequired = "ANY";
-	@XmlAttribute public double timeBound;
+	@XmlAttribute(required = true) public String goalsRequired = "ANY";
+	@XmlAttribute(required = true) public double timeBound;
 	@XmlElement(required = true) public RefXml graph;
 	@XmlElementWrapper(name = "targets")        @XmlElement(name = "goalRef")   public Set<RefXml> targets = new LinkedHashSet<>();
 	@XmlElementWrapper(name = "initialMarking") @XmlElement(name = "vertexRef") public Set<RefXml> initialMarking = new LinkedHashSet<>();
@@ -51,6 +51,6 @@ public class AttackScenarioXml {
 	public String toString() {
 		return "AttackScenarioXml [uuid=" + uuid + ", name=" + name + ", strategy=" + strategy + ", goalsRequired="
 				+ goalsRequired + ", timeBound=" + timeBound + ", graph=" + graph + ", targets=" + targets
-				+ ", initialMarking=" + initialMarking + ", failConditions=" + failCondition + "]";
+				+ ", initialMarking=" + initialMarking + ", failCondition=" + failCondition + "]";
 	}
 }
