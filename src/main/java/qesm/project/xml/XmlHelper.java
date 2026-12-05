@@ -1,8 +1,15 @@
 package qesm.project.xml;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import javax.xml.validation.Schema;
 
 import jakarta.xml.bind.JAXBContext;
@@ -57,5 +64,33 @@ public class XmlHelper {
 		} catch (IllegalArgumentException | NullPointerException e) {
 			throw new InvalidUuidFormatException(raw, e);
 		}
+	}
+
+	/**
+	 * Reads the local name of the root XML element without loading the entire document.
+	 *
+	 * @param file path to the XML document
+	 * @return root element local name
+	 * @throws XmlLoadingException if the file cannot be read, is malformed, or is empty
+	 */
+	public static String readRootElementName(Path file) throws XmlLoadingException {
+		XMLInputFactory factory = XMLInputFactory.newInstance();
+		factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+		try (InputStream in = Files.newInputStream(file)) {
+			XMLStreamReader reader = factory.createXMLStreamReader(in);
+			try {
+				while (reader.hasNext()) {
+					if (reader.next() == XMLStreamConstants.START_ELEMENT) {
+						return reader.getLocalName();
+					}
+				}
+			} finally {
+				reader.close();
+			}
+		} catch (IOException | XMLStreamException e) {
+			throw new XmlLoadingException("XML is not valid: " + file.getFileName(), e);
+		}
+		throw new XmlLoadingException("Empty XML document: " + file.getFileName());
 	}
 }

@@ -30,6 +30,7 @@ import qesm.project.scenario.strategy.Cautious;
 import qesm.project.scenario.strategy.Greedy;
 import qesm.project.scenario.strategy.LowHangingFruit;
 import qesm.project.scenario.strategy.Random;
+import qesm.project.xml.ScenarioDirectoryLoader;
 
 public class AttackScenarioAnalyzerTest {
 

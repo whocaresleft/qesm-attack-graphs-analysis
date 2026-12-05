@@ -9,9 +9,9 @@ import java.util.Locale;
 
 import qesm.project.analysis.AttackScenarioAnalyzer;
 import qesm.project.analysis.ScenarioAnalysisResult;
-import qesm.project.analysis.ScenarioComparisonViewer;
-import qesm.project.analysis.ScenarioDirectoryLoader;
 import qesm.project.scenario.AttackScenario;
+import qesm.project.ui.ScenarioComparisonViewer;
+import qesm.project.xml.ScenarioDirectoryLoader;
 
 /**
  * Main entry point for loading attack graph and scenario XML files from a directory, running

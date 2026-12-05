@@ -1,4 +1,4 @@
-package qesm.project.common;
+package qesm.project.ui;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;

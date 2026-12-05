@@ -1,13 +1,10 @@
-package qesm.project.analysis;
+package qesm.project.ui;
 
-import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.EventQueue;
-import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -18,26 +15,18 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.ServiceLoader;
 import java.util.Set;
-import java.util.UUID;
 
 import javax.swing.BorderFactory;
-import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.DefaultListSelectionModel;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -46,84 +35,34 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.WindowConstants;
 import javax.swing.table.DefaultTableModel;
 
-import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartPanel;
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.block.BlockBorder;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.StackedXYAreaRenderer2;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
-import org.jfree.data.xy.DefaultTableXYDataset;
-import org.jfree.data.xy.XYDataset;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
-import org.jspecify.annotations.NonNull;
-
-import qesm.project.common.UiTheme;
-import qesm.project.graph.AttackGraph;
-import qesm.project.graph.vertex.Goal;
-import qesm.project.graph.vertex.Vertex;
+import qesm.project.analysis.AttackScenarioAnalyzer;
+import qesm.project.analysis.ScenarioAnalysisResult;
+import qesm.project.analysis.ScenarioAnalyzer;
+import qesm.project.analysis.ScenarioVariantResolver;
+import qesm.project.analysis.ScenarioVariantResolver.PetriNetCacheKey;
+import qesm.project.analysis.ScenarioVariantResolver.TargetScenarioEntry;
+import qesm.project.analysis.StrategyOption;
 import qesm.project.petrinet.AttackScenarioPetriNet;
 import qesm.project.petrinet.AttackScenarioPetriNetMapper;
-import qesm.project.petrinet.PetriNetViewer;
+import qesm.project.petrinet.ScenarioPetriNetMapper;
 import qesm.project.scenario.AttackScenario;
-import qesm.project.scenario.AttackScenarioBuilder;
-import qesm.project.scenario.failcondition.FailCondition;
-import qesm.project.scenario.goalcombination.GoalCombination;
 import qesm.project.scenario.strategy.AttackStrategy;
+import qesm.project.xml.ScenarioDirectoryLoader;
+import qesm.project.xml.ScenarioLoader;
 
 /**
  * Swing dashboard for loading {@link AttackScenario} XML files from a directory, comparing
  * multiple scenarios or strategies via CTMC transient analysis, inspecting plotted metric curves,
- * and opening the hierarchical {@link PetriNetViewer} on demand.
+ * and opening the hierarchical {@link PetriNetViewer} or {@link CriticalPointAnalysisPanel} on demand.
  */
 @SuppressWarnings("serial")
 public class ScenarioComparisonViewer extends JPanel {
-
-	private record AttackScenarioSignature(
-	        GoalCombination goalsRequired,
-	        double timeBound,
-	        Object graphIdentity,
-	        FailCondition failCondition,
-	        Set<Goal> targets,
-	        Set<Vertex> initialMarking
-	) {
-	    static AttackScenarioSignature from(AttackScenario s) {
-	        AttackGraph g = s.getGraph();
-	        Object graphKey = (g != null && g.getUuid() != null) ? g.getUuid() : g;
-
-	        return new AttackScenarioSignature(
-	                s.getGoalsRequired(),
-	                s.getTimeBound(),
-	                graphKey,
-	                s.getFailCondition(),
-	                s.getTargets() != null ? new HashSet<>(s.getTargets()) : Set.of(),
-	                s.getInitialMarking() != null ? new HashSet<>(s.getInitialMarking()) : Set.of()
-	        );
-	    }
-	}
-	
-	private record PetriNetCacheKey(UUID scenarioUuid, Class<? extends AttackStrategy> strategyClass) {}
-
-	private record TargetScenarioEntry(AttackScenario scenario, PetriNetCacheKey cacheKey) {}
-
-	private record AnalysisCacheKey(PetriNetCacheKey scenarioKey, double timeBound, double timeStep) {}
-
-	private record BreakdownRunOption(ScenarioAnalysisResult result) {
-		@Override
-		public String toString() {
-			return this.result.getScenario().getName() + " [" + this.result.getStrategyName() + "]";
-		}
-	}
 
 	private static final String[] TABLE_COLUMNS = {
 		"Scenario",
@@ -138,20 +77,10 @@ public class ScenarioComparisonViewer extends JPanel {
 		"Markings"
 	};
 
-	private static final Color[] SERIES_COLORS = {
-		new Color(0x1F77B4),
-		new Color(0xD62728),
-		new Color(0x2CA02C),
-		new Color(0xFF7F0E),
-		new Color(0x9467BD),
-		new Color(0x8C564B)
-	};
-
-	private static final Color[] BREAKDOWN_CAUSE_COLORS = {
-		new Color(0x2E86C1), // Vertex Sensor Detection
-		new Color(0xE67E22), // Step Ongoing Detection
-		new Color(0xC0392B)  // Step Failure Detection
-	};
+	private final ScenarioLoader scenarioLoader;
+	private final ScenarioAnalyzer scenarioAnalyzer;
+	private final ScenarioPetriNetMapper petriNetMapper;
+	private final ScenarioVariantResolver variantResolver = new ScenarioVariantResolver();
 
 	private Path currentDirectory;
 	private final DefaultListModel<AttackScenario> scenarioListModel = new DefaultListModel<>();
@@ -165,12 +94,9 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final Set<Class<? extends AttackStrategy>> manuallySelectedStrategies = new HashSet<>();
 	private boolean syncingStrategies = false;
 
-	private final Map<PetriNetCacheKey, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
-	private final Map<AnalysisCacheKey, ScenarioAnalysisResult> cachedAnalysisResults = new LinkedHashMap<>();
-
 	private final JTextField folderPathField = new JTextField(26);
 	private final JTextField timeStepField = new JTextField(5);
-	
+
 	private final JButton openPetriNetButton = UiTheme.createButton(
 		"openPetriNetButton",
 		"Open Petri Net Viewer",
@@ -187,20 +113,7 @@ public class ScenarioComparisonViewer extends JPanel {
 
 	private final DefaultTableModel comparisonTableModel;
 	private final JTable comparisonTable;
-	private final JTabbedPane chartsTabbedPane = new JTabbedPane();
-
-	private final XYSeriesCollection goalSeriesDataset = new XYSeriesCollection();
-	private final XYSeriesCollection detectedSeriesDataset = new XYSeriesCollection();
-	private final XYSeriesCollection inProgressSeriesDataset = new XYSeriesCollection();
-	private final XYSeriesCollection expectedValueSeriesDataset = new XYSeriesCollection();
-	private final DefaultTableXYDataset detectionBreakdownDataset = new DefaultTableXYDataset();
-	private final JComboBox<BreakdownRunOption> detectionBreakdownRunSelector = new JComboBox<>();
-	private final JCheckBox detectionBreakdownStackedCheckBox = new JCheckBox("Stacked Area", true);
-	private final JLabel detectionBreakdownSummaryLabel = new JLabel();
-	private boolean updatingBreakdownSelector = false;
-	private JFreeChart detectionBreakdownChart;
-
-	private final List<JFreeChart> charts;
+	private final ComparisonChartsTabs chartsTabs = new ComparisonChartsTabs();
 
 	/**
 	 * Creates the comparison dashboard by loading all scenarios found in {@code initialDirectory}.
@@ -211,7 +124,10 @@ public class ScenarioComparisonViewer extends JPanel {
 		this(
 			Objects.requireNonNull(initialDirectory, "initialDirectory must not be null"),
 			ScenarioDirectoryLoader.get().loadScenarios(initialDirectory),
-			initialDirectory.toAbsolutePath().normalize().toString()
+			initialDirectory.toAbsolutePath().normalize().toString(),
+			ScenarioDirectoryLoader.get(),
+			AttackScenarioAnalyzer.get(),
+			AttackScenarioPetriNetMapper.get()
 		);
 	}
 
@@ -224,7 +140,10 @@ public class ScenarioComparisonViewer extends JPanel {
 		this(
 			null,
 			List.copyOf(Objects.requireNonNull(initialScenarios, "initialScenarios must not be null")),
-			"In-memory scenarios"
+			"In-memory scenarios",
+			ScenarioDirectoryLoader.get(),
+			AttackScenarioAnalyzer.get(),
+			AttackScenarioPetriNetMapper.get()
 		);
 	}
 
@@ -238,12 +157,47 @@ public class ScenarioComparisonViewer extends JPanel {
 		this(
 			Objects.requireNonNull(initialDirectory, "initialDirectory must not be null"),
 			List.copyOf(Objects.requireNonNull(initialScenarios, "initialScenarios must not be null")),
-			initialDirectory.toAbsolutePath().normalize().toString()
+			initialDirectory.toAbsolutePath().normalize().toString(),
+			ScenarioDirectoryLoader.get(),
+			AttackScenarioAnalyzer.get(),
+			AttackScenarioPetriNetMapper.get()
 		);
 	}
 
-	private ScenarioComparisonViewer(Path directory, List<AttackScenario> initialScenarios, String folderLabel) {
+	/**
+	 * Dependency-injected constructor allowing custom loader, analyzer, and mapper implementations.
+	 */
+	public ScenarioComparisonViewer(
+		Path initialDirectory,
+		List<AttackScenario> initialScenarios,
+		ScenarioLoader scenarioLoader,
+		ScenarioAnalyzer scenarioAnalyzer,
+		ScenarioPetriNetMapper petriNetMapper
+	) {
+		this(
+			initialDirectory,
+			List.copyOf(Objects.requireNonNull(initialScenarios, "initialScenarios must not be null")),
+			initialDirectory != null ? initialDirectory.toAbsolutePath().normalize().toString() : "In-memory scenarios",
+			scenarioLoader,
+			scenarioAnalyzer,
+			petriNetMapper
+		);
+	}
+
+	@SuppressWarnings("null")
+	private ScenarioComparisonViewer(
+		Path directory,
+		List<AttackScenario> initialScenarios,
+		String folderLabel,
+		ScenarioLoader scenarioLoader,
+		ScenarioAnalyzer scenarioAnalyzer,
+		ScenarioPetriNetMapper petriNetMapper
+	) {
 		super(new BorderLayout(0, 0));
+		this.scenarioLoader = Objects.requireNonNull(scenarioLoader, "scenarioLoader must not be null");
+		this.scenarioAnalyzer = Objects.requireNonNull(scenarioAnalyzer, "scenarioAnalyzer must not be null");
+		this.petriNetMapper = Objects.requireNonNull(petriNetMapper, "petriNetMapper must not be null");
+
 		setBackground(UiTheme.BG_APP);
 		this.currentDirectory = directory;
 
@@ -264,8 +218,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		this.comparisonTableModel = createComparisonTableModel();
 		this.comparisonTable = createComparisonTable(this.comparisonTableModel);
 
-		this.charts = createChartsAndPopulateTabs();
-
 		JPanel contentWrapper = new JPanel(new BorderLayout());
 		contentWrapper.setOpaque(false);
 		contentWrapper.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -275,7 +227,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		add(contentWrapper, BorderLayout.CENTER);
 		add(this.statusBar, BorderLayout.SOUTH);
 
-		setStrategies(loadStrategies());
+		setStrategies(StrategyOption.loadAvailableStrategies());
 		setScenarios(initialScenarios);
 	}
 
@@ -299,13 +251,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		});
 	}
 
-	private static List<Class<? extends AttackStrategy>> loadStrategies() {
-		ServiceLoader<@NonNull AttackStrategy> loader = ServiceLoader.load(AttackStrategy.class);
-		List<Class<? extends AttackStrategy>> list = new ArrayList<>();
-		loader.forEach(s -> list.add(s.getClass()));
-		return list;
-	}
-	
 	private JList<AttackScenario> createScenarioList() {
 		JList<AttackScenario> list = createToggleMultiSelectList(this.scenarioListModel);
 		list.setName("scenarioList");
@@ -350,7 +295,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 		return list;
 	}
-	
+
 	private static DefaultTableModel createComparisonTableModel() {
 		return new DefaultTableModel(TABLE_COLUMNS, 0) {
 			@Override
@@ -522,173 +467,12 @@ public class ScenarioComparisonViewer extends JPanel {
 		tableScroll.setPreferredSize(new Dimension(900, 210));
 		JPanel tableCard = UiTheme.createCard("Strategy & Scenario Comparison", tableScroll);
 
-		this.chartsTabbedPane.setName("chartsTabbedPane");
-		JPanel chartsCard = UiTheme.createCard("Transient Curves Over Time", this.chartsTabbedPane);
+		JPanel chartsCard = UiTheme.createCard("Transient Curves Over Time", this.chartsTabs.getComponent());
 
 		JSplitPane resultsSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableCard, chartsCard);
 		resultsSplit.setDividerLocation(220);
 		UiTheme.styleSplitPane(resultsSplit);
 		return resultsSplit;
-	}
-
-	private List<JFreeChart> createChartsAndPopulateTabs() {
-		JFreeChart goalChart = createMetricChart(
-			"Goal Reach Probability P(Goal Reached at t)",
-			"Probability",
-			this.goalSeriesDataset,
-			true
-		);
-		JFreeChart detectedChart = createMetricChart(
-			"Detection Probability P(Detected at t)",
-			"Probability",
-			this.detectedSeriesDataset,
-			true
-		);
-		JFreeChart inProgressChart = createMetricChart(
-			"In-Progress Probability P(In Progress at t)",
-			"Probability",
-			this.inProgressSeriesDataset,
-			true
-		);
-		JFreeChart expectedValueChart = createMetricChart(
-			"Expected Goal Value E[Value(t)]",
-			"Expected Value",
-			this.expectedValueSeriesDataset,
-			false
-		);
-		this.detectionBreakdownChart = createMetricChart(
-			"Detection Breakdown by Cause",
-			"Probability",
-			this.detectionBreakdownDataset,
-			true
-		);
-		applyDetectionBreakdownRenderer();
-
-		this.chartsTabbedPane.addTab("P(Goal Reached)", new ChartPanel(goalChart));
-		this.chartsTabbedPane.addTab("P(Detected)", new ChartPanel(detectedChart));
-		this.chartsTabbedPane.addTab("P(In Progress)", new ChartPanel(inProgressChart));
-		this.chartsTabbedPane.addTab("Expected Goal Value", new ChartPanel(expectedValueChart));
-		this.chartsTabbedPane.addTab("Detection Breakdown", createDetectionBreakdownTabPanel());
-
-		return List.of(goalChart, detectedChart, inProgressChart, expectedValueChart);
-	}
-
-	private JPanel createDetectionBreakdownTabPanel() {
-		this.detectionBreakdownRunSelector.setName("detectionBreakdownRunSelector");
-		UiTheme.styleComboBox(this.detectionBreakdownRunSelector, 280);
-		this.detectionBreakdownRunSelector.setEnabled(false);
-		this.detectionBreakdownRunSelector.addActionListener(_ -> {
-			if (this.updatingBreakdownSelector) {
-				return;
-			}
-			Object item = this.detectionBreakdownRunSelector.getSelectedItem();
-			if (item instanceof BreakdownRunOption option) {
-				renderDetectionBreakdownFor(option.result());
-			}
-		});
-
-		this.detectionBreakdownStackedCheckBox.setName("detectionBreakdownStackedCheckBox");
-		UiTheme.styleCheckBox(this.detectionBreakdownStackedCheckBox);
-		this.detectionBreakdownStackedCheckBox.addActionListener(_ -> applyDetectionBreakdownRenderer());
-
-		this.detectionBreakdownSummaryLabel.setName("detectionBreakdownSummaryLabel");
-		this.detectionBreakdownSummaryLabel.setForeground(UiTheme.TEXT_MUTED);
-
-		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
-		controls.setBackground(UiTheme.BG_HEADER);
-		controls.setOpaque(true);
-		controls.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_GRID));
-		controls.add(new JLabel("Run:"));
-		controls.add(this.detectionBreakdownRunSelector);
-		controls.add(this.detectionBreakdownStackedCheckBox);
-		controls.add(this.detectionBreakdownSummaryLabel);
-
-		JPanel panel = new JPanel(new BorderLayout(0, 0));
-		panel.setBackground(UiTheme.BG_SURFACE);
-		panel.add(controls, BorderLayout.NORTH);
-		panel.add(new ChartPanel(this.detectionBreakdownChart), BorderLayout.CENTER);
-		return panel;
-	}
-
-	private void applyDetectionBreakdownRenderer() {
-		if (this.detectionBreakdownChart == null) {
-			return;
-		}
-		XYPlot plot = this.detectionBreakdownChart.getXYPlot();
-		boolean stacked = this.detectionBreakdownStackedCheckBox.isSelected();
-		XYItemRenderer renderer;
-		if (stacked) {
-			renderer = new StackedXYAreaRenderer2();
-		} else {
-			XYLineAndShapeRenderer lineRenderer = new XYLineAndShapeRenderer(true, false);
-			BasicStroke stroke = new BasicStroke(2.2f);
-			for (int i = 0; i < BREAKDOWN_CAUSE_COLORS.length; i++) {
-				lineRenderer.setSeriesStroke(i, stroke);
-			}
-			renderer = lineRenderer;
-		}
-		for (int i = 0; i < BREAKDOWN_CAUSE_COLORS.length; i++) {
-			renderer.setSeriesPaint(i, BREAKDOWN_CAUSE_COLORS[i]);
-		}
-		plot.setRenderer(renderer);
-	}
-
-	private void renderDetectionBreakdownFor(ScenarioAnalysisResult result) {
-		this.detectionBreakdownDataset.removeAllSeries();
-		addTableCurveSeries(this.detectionBreakdownDataset, "Vertex Sensor Detection", result.getTimePoints(), result.getVertexDetectedProbabilityCurve());
-		addTableCurveSeries(this.detectionBreakdownDataset, "Step Ongoing Detection", result.getTimePoints(), result.getStepOngoingDetectedProbabilityCurve());
-		addTableCurveSeries(this.detectionBreakdownDataset, "Step Failure Detection", result.getTimePoints(), result.getStepFailureDetectedProbabilityCurve());
-		this.detectionBreakdownChart.setTitle(
-			"Detection Breakdown - " + result.getScenario().getName()
-				+ " [" + result.getStrategyName() + "] (T=" + result.getTimeBound() + ")"
-		);
-		this.detectionBreakdownSummaryLabel.setText(String.format(
-			Locale.US,
-			"Total P(Det): %.1f%%  (Vertex: %.1f%%, Ongoing: %.1f%%, Failure: %.1f%%)",
-			Double.valueOf(result.getFinalDetectedProbability() * 100.0),
-			Double.valueOf(result.getFinalVertexDetectedProbability() * 100.0),
-			Double.valueOf(result.getFinalStepOngoingDetectedProbability() * 100.0),
-			Double.valueOf(result.getFinalStepFailureDetectedProbability() * 100.0)
-		));
-		applyDetectionBreakdownRenderer();
-	}
-
-	private static JFreeChart createMetricChart(
-		String title,
-		String rangeAxisLabel,
-		XYDataset dataset,
-		boolean probabilityAxis
-	) {
-		JFreeChart chart = ChartFactory.createXYLineChart(
-			title,
-			"Time (t)",
-			rangeAxisLabel,
-			dataset,
-			PlotOrientation.VERTICAL,
-			true,
-			true,
-			false
-		);
-		chart.setBackgroundPaint(UiTheme.BG_SURFACE);
-		if (chart.getTitle() != null) {
-			chart.getTitle().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-			chart.getTitle().setPaint(UiTheme.TEXT_PRIMARY);
-		}
-		if (chart.getLegend() != null) {
-			chart.getLegend().setFrame(BlockBorder.NONE);
-			chart.getLegend().setItemPaint(UiTheme.TEXT_SECONDARY);
-		}
-		XYPlot plot = chart.getXYPlot();
-		plot.setBackgroundPaint(UiTheme.BG_SURFACE);
-		plot.setOutlinePaint(UiTheme.BORDER_INPUT);
-		plot.setDomainGridlinePaint(UiTheme.BORDER_GRID);
-		plot.setRangeGridlinePaint(UiTheme.BORDER_GRID);
-		if (probabilityAxis) {
-			plot.getRangeAxis().setRange(0.0, 1.05);
-		} else {
-			plot.getRangeAxis().setAutoRange(true);
-		}
-		return chart;
 	}
 
 	private void setScenarios(List<AttackScenario> scenarios) {
@@ -700,11 +484,10 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.previousSelectedScenarios.clear();
 			this.previousSelectedStrategies.clear();
 			this.manuallySelectedStrategies.clear();
-			this.cachedPetriNets.clear();
-			this.cachedAnalysisResults.clear();
+			this.variantResolver.clearCaches();
 			for (AttackScenario scenario : scenarios) {
 				this.scenarioListModel.addElement(scenario);
-				ensureStrategyRegistered(scenario.getStrategy().getClass());
+				ensureStrategyRegistered(scenario.getStrategy());
 			}
 		} finally {
 			this.syncingStrategies = false;
@@ -724,24 +507,27 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 	}
 
-	private void setStrategies(List<Class<? extends AttackStrategy>> strategies) {
+	@SuppressWarnings("null")
+	private void setStrategies(List<StrategyOption> strategies) {
 		this.syncingStrategies = true;
 		try {
 			this.strategyList.clearSelection();
 			this.strategyListModel.clear();
 			this.previousSelectedStrategies.clear();
 			this.manuallySelectedStrategies.clear();
-			this.cachedPetriNets.clear();
-			this.cachedAnalysisResults.clear();
-			for (Class<? extends AttackStrategy> strategy : strategies) {
-				this.strategyListModel.addElement(strategy);
+			this.variantResolver.clearCaches();
+			this.variantResolver.registerStrategies(strategies);
+			for (StrategyOption strategy : strategies) {
+				this.strategyListModel.addElement(strategy.strategyClass());
 			}
 		} finally {
 			this.syncingStrategies = false;
 		}
 	}
 
-	private int ensureStrategyRegistered(Class<? extends AttackStrategy> strategyClass) {
+	private int ensureStrategyRegistered(AttackStrategy strategy) {
+		this.variantResolver.registerStrategyFromInstance(strategy);
+		Class<? extends AttackStrategy> strategyClass = strategy.getClass();
 		int existingIndex = this.strategyListModel.indexOf(strategyClass);
 		if (existingIndex >= 0) {
 			return existingIndex;
@@ -766,7 +552,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 		Path nextDir = chosen.toPath();
 		try {
-			List<AttackScenario> loaded = ScenarioDirectoryLoader.get().loadScenarios(nextDir);
+			List<AttackScenario> loaded = this.scenarioLoader.loadScenarios(nextDir);
 			this.currentDirectory = nextDir;
 			this.folderPathField.setText(nextDir.toAbsolutePath().normalize().toString());
 			setScenarios(loaded);
@@ -826,7 +612,7 @@ public class ScenarioComparisonViewer extends JPanel {
 			this.syncingStrategies = true;
 			try {
 				for (AttackScenario scenario : added) {
-					int idx = ensureStrategyRegistered(scenario.getStrategy().getClass());
+					int idx = ensureStrategyRegistered(scenario.getStrategy());
 					this.strategyList.addSelectionInterval(idx, idx);
 				}
 				for (AttackScenario scenario : removed) {
@@ -929,7 +715,7 @@ public class ScenarioComparisonViewer extends JPanel {
 		List<AttackScenario> analysisList;
 		List<PetriNetCacheKey> cacheKeys;
 		try {
-			List<TargetScenarioEntry> targets = buildSelectedTargetScenarios(selectedScenarios, selectedStrategies);
+			List<TargetScenarioEntry> targets = this.variantResolver.buildTargetScenarios(selectedScenarios, selectedStrategies);
 			if (!validateTimeStepAgainstScenarios(timeStep, targets)) {
 				return;
 			}
@@ -945,8 +731,9 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 
 		try {
-			List<ScenarioAnalysisResult> results = AttackScenarioAnalyzer.get().analyzeAll(analysisList, timeStep);
-			displayResults(results, cacheKeys, timeStep);
+			List<ScenarioAnalysisResult> results = this.scenarioAnalyzer.analyzeAll(analysisList, timeStep);
+			this.variantResolver.cacheResults(results, cacheKeys, timeStep);
+			displayResults(results, timeStep);
 		} catch (RuntimeException ex) {
 			this.statusBar.setText("Analysis failed: " + ex.getMessage());
 		}
@@ -983,76 +770,10 @@ public class ScenarioComparisonViewer extends JPanel {
 		return true;
 	}
 
-	private List<TargetScenarioEntry> buildSelectedTargetScenarios(
-		List<AttackScenario> selectedScenarios,
-		List<Class<? extends AttackStrategy>> selectedStrategies
-	) {
-		Set<Class<? extends AttackStrategy>> selectedStrategySet = new LinkedHashSet<>(selectedStrategies);
-		Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> seenBySignature = new HashMap<>();
-		List<TargetScenarioEntry> targets = new ArrayList<>();
-
-		// Pass 1: keep selected scenarios whose own strategy is among the selected strategies
-		for (AttackScenario scenario : selectedScenarios) {
-			Class<? extends AttackStrategy> ownStrategyClass = scenario.getStrategy().getClass();
-			if (selectedStrategySet.contains(ownStrategyClass)) {
-				AttackScenarioSignature signature = AttackScenarioSignature.from(scenario);
-				if (seenBySignature.computeIfAbsent(signature, _ -> new HashSet<>()).add(ownStrategyClass)) {
-					targets.add(new TargetScenarioEntry(
-						scenario,
-						new PetriNetCacheKey(scenario.getUuid(), ownStrategyClass)
-					));
-				}
-			}
-		}
-
-		// Pass 2: create deduplicated variants for remaining (scenario signature, strategy) pairs
-		for (AttackScenario scenario : selectedScenarios) {
-			AttackScenarioSignature signature = AttackScenarioSignature.from(scenario);
-			Set<Class<? extends AttackStrategy>> seenStrategies = seenBySignature.computeIfAbsent(signature, _ -> new HashSet<>());
-			for (Class<? extends AttackStrategy> strategyClass : selectedStrategySet) {
-				if (seenStrategies.add(strategyClass)) {
-					AttackStrategy strategy = instantiateStrategy(strategyClass);
-					AttackScenario variant = AttackScenarioBuilder.clone(scenario).withStrategy(strategy).build();
-					targets.add(new TargetScenarioEntry(
-						variant,
-						new PetriNetCacheKey(scenario.getUuid(), strategyClass)
-					));
-				}
-			}
-		}
-		return targets;
-	}
-
-	private static AttackStrategy instantiateStrategy(Class<? extends AttackStrategy> strategyClass) {
-		try {
-			return strategyClass.getDeclaredConstructor().newInstance();
-		} catch (ReflectiveOperationException ex) {
-			throw new IllegalStateException("Could not instantiate strategy " + strategyClass.getSimpleName(), ex);
-		}
-	}
-
-	private void displayResults(
-		List<ScenarioAnalysisResult> results,
-		List<PetriNetCacheKey> cacheKeys,
-		double timeStep
-	) {
+	private void displayResults(List<ScenarioAnalysisResult> results, double timeStep) {
 		this.comparisonTableModel.setRowCount(0);
-		this.goalSeriesDataset.removeAllSeries();
-		this.detectedSeriesDataset.removeAllSeries();
-		this.inProgressSeriesDataset.removeAllSeries();
-		this.expectedValueSeriesDataset.removeAllSeries();
-		this.detectionBreakdownDataset.removeAllSeries();
-
-		Set<String> usedSeriesKeys = new HashSet<>();
-		for (int idx = 0; idx < results.size(); idx++) {
-			ScenarioAnalysisResult result = results.get(idx);
+		for (ScenarioAnalysisResult result : results) {
 			AttackScenario scenario = result.getScenario();
-			this.cachedPetriNets.put(cacheKeys.get(idx), result.getPetriNet());
-			this.cachedAnalysisResults.put(
-				new AnalysisCacheKey(cacheKeys.get(idx), result.getTimeBound(), timeStep),
-				result
-			);
-
 			this.comparisonTableModel.addRow(new Object[] {
 				scenario.getName(),
 				scenario.getGraph().getName(),
@@ -1065,27 +786,22 @@ public class ScenarioComparisonViewer extends JPanel {
 				String.format(Locale.US, "%.3f", Double.valueOf(result.getMeanAttackDuration())),
 				Integer.valueOf(result.getReachableMarkingsCount())
 			});
-
-			String baseSeriesKey = scenario.getName() + " (" + result.getStrategyName() + ")";
-			String seriesKey = uniqueSeriesKey(baseSeriesKey, usedSeriesKeys);
-			addCurveSeries(this.goalSeriesDataset, seriesKey, result.getTimePoints(), result.getGoalProbabilityCurve());
-			addCurveSeries(this.detectedSeriesDataset, seriesKey, result.getTimePoints(), result.getDetectedProbabilityCurve());
-			addCurveSeries(this.inProgressSeriesDataset, seriesKey, result.getTimePoints(), result.getInProgressProbabilityCurve());
-			addCurveSeries(this.expectedValueSeriesDataset, seriesKey, result.getTimePoints(), result.getExpectedValueCurve());
 		}
 
-		styleAllCharts();
-		populateDetectionBreakdownSelector(results);
+		this.chartsTabs.displayResults(results);
 
+		@SuppressWarnings("null")
 		ScenarioAnalysisResult best = results.stream()
-			.max(Comparator.comparingDouble(result -> result.getFinalGoalProbability()))
+			.max(Comparator.comparingDouble(ScenarioAnalysisResult::getFinalGoalProbability))
 			.orElseThrow();
+		@SuppressWarnings("null")
 		double minTimeBound = results.stream()
-			.mapToDouble(result -> result.getTimeBound())
+			.mapToDouble(ScenarioAnalysisResult::getTimeBound)
 			.min()
 			.orElseThrow();
+		@SuppressWarnings("null")
 		double maxTimeBound = results.stream()
-			.mapToDouble(result -> result.getTimeBound())
+			.mapToDouble(ScenarioAnalysisResult::getTimeBound)
 			.max()
 			.orElseThrow();
 		String horizonText = Double.compare(minTimeBound, maxTimeBound) == 0
@@ -1099,84 +815,10 @@ public class ScenarioComparisonViewer extends JPanel {
 		);
 	}
 
-	private static String uniqueSeriesKey(String baseKey, Set<String> usedKeys) {
-		if (usedKeys.add(baseKey)) {
-			return baseKey;
-		}
-		int suffix = 2;
-		while (!usedKeys.add(baseKey + " #" + suffix)) {
-			suffix++;
-		}
-		return baseKey + " #" + suffix;
-	}
-
-	private void populateDetectionBreakdownSelector(List<ScenarioAnalysisResult> results) {
-		this.updatingBreakdownSelector = true;
-		try {
-			DefaultComboBoxModel<BreakdownRunOption> model = new DefaultComboBoxModel<>();
-			for (ScenarioAnalysisResult result : results) {
-				model.addElement(new BreakdownRunOption(result));
-			}
-			this.detectionBreakdownRunSelector.setModel(model);
-			boolean hasResults = !results.isEmpty();
-			this.detectionBreakdownRunSelector.setEnabled(hasResults);
-			if (hasResults) {
-				this.detectionBreakdownRunSelector.setSelectedIndex(0);
-				renderDetectionBreakdownFor(results.get(0));
-			}
-		} finally {
-			this.updatingBreakdownSelector = false;
-		}
-	}
-
 	private void clearResults(String statusMessage) {
 		this.comparisonTableModel.setRowCount(0);
-		this.goalSeriesDataset.removeAllSeries();
-		this.detectedSeriesDataset.removeAllSeries();
-		this.inProgressSeriesDataset.removeAllSeries();
-		this.expectedValueSeriesDataset.removeAllSeries();
-		this.detectionBreakdownDataset.removeAllSeries();
-		this.updatingBreakdownSelector = true;
-		try {
-			this.detectionBreakdownRunSelector.setModel(new DefaultComboBoxModel<>());
-			this.detectionBreakdownRunSelector.setEnabled(false);
-		} finally {
-			this.updatingBreakdownSelector = false;
-		}
-		this.detectionBreakdownSummaryLabel.setText("");
-		if (this.detectionBreakdownChart != null) {
-			this.detectionBreakdownChart.setTitle("Detection Breakdown by Cause");
-		}
+		this.chartsTabs.clear();
 		this.statusBar.setText(statusMessage);
-	}
-
-	private static void addCurveSeries(XYSeriesCollection dataset, String key, double[] timePoints, double[] values) {
-		XYSeries series = new XYSeries(key, false, true);
-		for (int i = 0; i < timePoints.length; i++) {
-			series.add(timePoints[i], values[i]);
-		}
-		dataset.addSeries(series);
-	}
-
-	private static void addTableCurveSeries(DefaultTableXYDataset dataset, String key, double[] timePoints, double[] values) {
-		XYSeries series = new XYSeries(key, true, false);
-		for (int i = 0; i < timePoints.length; i++) {
-			series.add(timePoints[i], values[i]);
-		}
-		dataset.addSeries(series);
-	}
-
-	private void styleAllCharts() {
-		BasicStroke stroke = new BasicStroke(2.2f);
-		for (JFreeChart chart : this.charts) {
-			XYPlot plot = chart.getXYPlot();
-			XYItemRenderer renderer = plot.getRenderer();
-			int seriesCount = plot.getSeriesCount();
-			for (int i = 0; i < seriesCount; i++) {
-				renderer.setSeriesStroke(i, stroke);
-				renderer.setSeriesPaint(i, SERIES_COLORS[i % SERIES_COLORS.length]);
-			}
-		}
 	}
 
 	private void openSelectedPetriNetViewer() {
@@ -1188,16 +830,8 @@ public class ScenarioComparisonViewer extends JPanel {
 
 		List<AttackScenarioPetriNet> petriNets;
 		try {
-			List<TargetScenarioEntry> targets = buildSelectedTargetScenarios(selectedScenarios, selectedStrategies);
-			petriNets = new ArrayList<>(targets.size());
-			for (TargetScenarioEntry target : targets) {
-				AttackScenario scenario = target.scenario();
-				AttackScenarioPetriNet net = this.cachedPetriNets.computeIfAbsent(
-					target.cacheKey(),
-					_ -> AttackScenarioPetriNetMapper.get().map(scenario)
-				);
-				petriNets.add(net);
-			}
+			List<TargetScenarioEntry> targets = this.variantResolver.buildTargetScenarios(selectedScenarios, selectedStrategies);
+			petriNets = this.variantResolver.getOrMapPetriNets(targets, this.petriNetMapper);
 		} catch (RuntimeException ex) {
 			this.statusBar.setText("Could not open Petri net viewer: " + ex.getMessage());
 			return;
@@ -1228,25 +862,11 @@ public class ScenarioComparisonViewer extends JPanel {
 
 		List<ScenarioAnalysisResult> results;
 		try {
-			List<TargetScenarioEntry> targets = buildSelectedTargetScenarios(selectedScenarios, selectedStrategies);
+			List<TargetScenarioEntry> targets = this.variantResolver.buildTargetScenarios(selectedScenarios, selectedStrategies);
 			if (!validateTimeStepAgainstScenarios(timeStep, targets)) {
 				return;
 			}
-			results = new ArrayList<>(targets.size());
-			for (TargetScenarioEntry target : targets) {
-				AttackScenario scenario = target.scenario();
-				AnalysisCacheKey analysisKey = new AnalysisCacheKey(
-					target.cacheKey(),
-					scenario.getTimeBound(),
-					timeStep
-				);
-				ScenarioAnalysisResult result = this.cachedAnalysisResults.computeIfAbsent(
-					analysisKey,
-					_ -> AttackScenarioAnalyzer.get().analyze(scenario, timeStep)
-				);
-				this.cachedPetriNets.putIfAbsent(target.cacheKey(), result.getPetriNet());
-				results.add(result);
-			}
+			results = this.variantResolver.getOrAnalyzeResults(targets, timeStep, this.scenarioAnalyzer);
 		} catch (RuntimeException ex) {
 			this.statusBar.setText("Could not open Critical Point Analysis: " + ex.getMessage());
 			return;

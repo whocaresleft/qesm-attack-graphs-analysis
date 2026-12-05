@@ -1,4 +1,4 @@
-package qesm.project.petrinet;
+package qesm.project.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -39,6 +39,8 @@ import qesm.project.graph.vertex.Access;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Knowledge;
 import qesm.project.graph.vertex.Skill;
+import qesm.project.petrinet.AttackScenarioPetriNet;
+import qesm.project.petrinet.AttackScenarioPetriNetMapper;
 import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.AttackScenarioBuilder;
 import qesm.project.scenario.failcondition.AnyDetection;

@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 import qesm.project.petrinet.AttackScenarioPetriNet;
 import qesm.project.scenario.AttackScenario;
@@ -19,7 +20,7 @@ import qesm.project.scenario.AttackScenario;
  *       step failure detections);</li>
  *   <li>the mean attack duration (expected time to absorption within the horizon);</li>
  *   <li>per-observer interception probabilities, per-access active exposure times, and per-goal
- *       reach probabilities at the horizon end.</li>
+ *       reach probabilities at the horizon end (both by name and by UUID).</li>
  * </ul>
  */
 public final class ScenarioAnalysisResult {
@@ -42,6 +43,11 @@ public final class ScenarioAnalysisResult {
 	private final Map<String, Double> accessReachProbabilities;
 	private final Map<String, Double> stepExecutionTimes;
 	private final Map<String, Double> goalReachProbabilities;
+	private final Map<UUID, Double> accessExposuresByUuid;
+	private final Map<UUID, Double> accessReachByUuid;
+	private final Map<UUID, Double> stepExecutionsByUuid;
+	private final Map<UUID, Double> goalReachByUuid;
+	private final Map<UUID, Double> ownerDetectionProbabilitiesByUuid;
 	private final int reachableMarkingsCount;
 
 	private ScenarioAnalysisResult(
@@ -63,6 +69,11 @@ public final class ScenarioAnalysisResult {
 		Map<String, Double> accessReachProbabilities,
 		Map<String, Double> stepExecutionTimes,
 		Map<String, Double> goalReachProbabilities,
+		Map<UUID, Double> accessExposuresByUuid,
+		Map<UUID, Double> accessReachByUuid,
+		Map<UUID, Double> stepExecutionsByUuid,
+		Map<UUID, Double> goalReachByUuid,
+		Map<UUID, Double> ownerDetectionProbabilitiesByUuid,
 		int reachableMarkingsCount
 	) {
 		this.scenario = Objects.requireNonNull(scenario, "scenario must not be null");
@@ -83,6 +94,11 @@ public final class ScenarioAnalysisResult {
 		this.accessReachProbabilities = Collections.unmodifiableMap(new LinkedHashMap<>(accessReachProbabilities));
 		this.stepExecutionTimes = Collections.unmodifiableMap(new LinkedHashMap<>(stepExecutionTimes));
 		this.goalReachProbabilities = Collections.unmodifiableMap(new LinkedHashMap<>(goalReachProbabilities));
+		this.accessExposuresByUuid = Collections.unmodifiableMap(new LinkedHashMap<>(accessExposuresByUuid));
+		this.accessReachByUuid = Collections.unmodifiableMap(new LinkedHashMap<>(accessReachByUuid));
+		this.stepExecutionsByUuid = Collections.unmodifiableMap(new LinkedHashMap<>(stepExecutionsByUuid));
+		this.goalReachByUuid = Collections.unmodifiableMap(new LinkedHashMap<>(goalReachByUuid));
+		this.ownerDetectionProbabilitiesByUuid = Collections.unmodifiableMap(new LinkedHashMap<>(ownerDetectionProbabilitiesByUuid));
 		this.reachableMarkingsCount = reachableMarkingsCount;
 	}
 
@@ -105,6 +121,11 @@ public final class ScenarioAnalysisResult {
 		Map<String, Double> accessReachProbabilities,
 		Map<String, Double> stepExecutionTimes,
 		Map<String, Double> goalReachProbabilities,
+		Map<UUID, Double> accessExposuresByUuid,
+		Map<UUID, Double> accessReachByUuid,
+		Map<UUID, Double> stepExecutionsByUuid,
+		Map<UUID, Double> goalReachByUuid,
+		Map<UUID, Double> ownerDetectionProbabilitiesByUuid,
 		int reachableMarkingsCount
 	) {
 		return new ScenarioAnalysisResult(
@@ -126,6 +147,11 @@ public final class ScenarioAnalysisResult {
 			accessReachProbabilities,
 			stepExecutionTimes,
 			goalReachProbabilities,
+			accessExposuresByUuid,
+			accessReachByUuid,
+			stepExecutionsByUuid,
+			goalReachByUuid,
+			ownerDetectionProbabilitiesByUuid,
 			reachableMarkingsCount
 		);
 	}
@@ -218,6 +244,31 @@ public final class ScenarioAnalysisResult {
 	/** @return unmodifiable map of Goal vertex name to probability reached by {@code timeBound}, ordered descending */
 	public Map<String, Double> getGoalReachProbabilities() {
 		return this.goalReachProbabilities;
+	}
+
+	/** @return active exposure time in {@code [0, timeBound]} for the Access with {@code accessUuid} */
+	public double getAccessExposureTime(UUID accessUuid) {
+		return this.accessExposuresByUuid.getOrDefault(accessUuid, Double.valueOf(0.0)).doubleValue();
+	}
+
+	/** @return probability reached by {@code timeBound} for the Access with {@code accessUuid} */
+	public double getAccessReachProbability(UUID accessUuid) {
+		return this.accessReachByUuid.getOrDefault(accessUuid, Double.valueOf(0.0)).doubleValue();
+	}
+
+	/** @return expected active execution time in {@code [0, timeBound]} for the Step with {@code stepUuid} */
+	public double getStepExecutionTime(UUID stepUuid) {
+		return this.stepExecutionsByUuid.getOrDefault(stepUuid, Double.valueOf(0.0)).doubleValue();
+	}
+
+	/** @return probability reached by {@code timeBound} for the Goal with {@code goalUuid} */
+	public double getGoalReachProbability(UUID goalUuid) {
+		return this.goalReachByUuid.getOrDefault(goalUuid, Double.valueOf(0.0)).doubleValue();
+	}
+
+	/** @return total detection probability at {@code timeBound} attributed to {@code ownerUuid} (vertex or step) */
+	public double getDetectionProbabilityForOwner(UUID ownerUuid) {
+		return this.ownerDetectionProbabilitiesByUuid.getOrDefault(ownerUuid, Double.valueOf(0.0)).doubleValue();
 	}
 
 	/** @return number of reachable markings explored during transient analysis */

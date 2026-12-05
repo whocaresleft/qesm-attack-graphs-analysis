@@ -702,6 +702,37 @@ public class AttackScenarioPetriNetMapperTest {
 		assertThat(immediateWeight(net, "ST1_start")).isCloseTo(9.0 / 11.0, within(EPSILON));
 	}
 
+	@Test
+	void testStructuralDescriptorsAndDetectionCauses() {
+		AttackScenario scenario = loadXmlScenario("sampleGraph.xml", "02-valid-full.xml");
+		AttackScenarioPetriNet petriNet = mapper.map(scenario);
+		PetriNet net = petriNet.getNet();
+
+		assertThat(petriNet.getDetectionCause(net.getPlace("A1_detected"))).contains(DetectionCause.VERTEX_SENSOR);
+		assertThat(petriNet.getDetectionCause(net.getPlace("G1_detected"))).contains(DetectionCause.VERTEX_SENSOR);
+		assertThat(petriNet.getDetectionCause(net.getPlace("ST1_detected"))).contains(DetectionCause.STEP_ONGOING);
+		assertThat(petriNet.getDetectionCause(net.getPlace("ST1_detectedAtFailure"))).contains(DetectionCause.STEP_FAILURE);
+		assertThat(petriNet.getDetectionCause(net.getPlace("A1"))).isEmpty();
+		assertThat(petriNet.getDetectionCauses()).hasSize(petriNet.getDetectionPlaces().size());
+
+		assertThat(petriNet.getVertexDetectionSubNets()).hasSize(4);
+		VertexDetectionSubNet a1SubNet = petriNet.getVertexDetectionSubNets().get(net.getPlace("A1"));
+		assertThat(a1SubNet).isNotNull();
+		assertThat(a1SubNet.detectedPlace()).isEqualTo(net.getPlace("A1_detected"));
+		assertThat(a1SubNet.detectionTransition()).isEqualTo(net.getTransition("A1_detection"));
+
+		assertThat(petriNet.getStepSubNets()).hasSize(1);
+		StepSubNet stepSubNet = petriNet.getStepSubNets().get(0);
+		assertThat(stepSubNet.name()).isEqualTo("ST1");
+		assertThat(stepSubNet.start()).isEqualTo(net.getTransition("ST1_start"));
+		assertThat(stepSubNet.execution()).isEqualTo(net.getTransition("ST1_execution"));
+		assertThat(stepSubNet.detection()).isEqualTo(net.getTransition("ST1_detection"));
+		assertThat(stepSubNet.ongoing()).isEqualTo(net.getPlace("ST1_ongoing"));
+		assertThat(stepSubNet.ended()).isEqualTo(net.getPlace("ST1_ended"));
+		assertThat(stepSubNet.detectedPlace()).isEqualTo(net.getPlace("ST1_detected"));
+		assertThat(stepSubNet.detectedAtFailurePlace()).isEqualTo(net.getPlace("ST1_detectedAtFailure"));
+	}
+
 	private AttackScenarioPetriNet mapScenario(AttackStrategy strategy, FailCondition failCondition) {
 		return mapper.map(createScenario(graph, GoalCombination.ANY, strategy, failCondition));
 	}

@@ -1,4 +1,4 @@
-package qesm.project.analysis;
+package qesm.project.xml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -14,7 +14,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.strategy.Random;
-import qesm.project.xml.TestResourceHelper;
 import qesm.project.xml.exception.XmlLoadingException;
 import qesm.project.xml.exception.XmlMappingException;
 
