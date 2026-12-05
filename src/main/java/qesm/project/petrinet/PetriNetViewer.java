@@ -357,7 +357,7 @@ public class PetriNetViewer extends JPanel {
 		updateStatusBar();
 	}
 
-	// ---------------------------------------------------------------- topology extraction
+	// topology extraction
 
 	private void extractTopology() {
 		PetriNet net = scenarioPetriNet.getNet();
@@ -503,7 +503,7 @@ public class PetriNetViewer extends JPanel {
 		return null;
 	}
 
-	// ---------------------------------------------------------------- styles & graph setup
+	// styles & graph setup
 
 	private static mxGraph createReadOnlyGraph() {
 		mxGraph g = new mxGraph();
@@ -627,7 +627,7 @@ public class PetriNetViewer extends JPanel {
 		return component;
 	}
 
-	// ---------------------------------------------------------------- main graph rendering
+	// main graph rendering
 
 	private void rebuildMainGraph() {
 		mainPlaceByCell.clear();
@@ -738,7 +738,7 @@ public class PetriNetViewer extends JPanel {
 		}
 	}
 
-	// ---------------------------------------------------------------- sub-network sidebar rendering
+	// sub-network sidebar rendering
 
 	private void selectInitialStepOrOverview() {
 		StepSubNet initialStep = findFirstEnabledStep();
@@ -888,7 +888,7 @@ public class PetriNetViewer extends JPanel {
 		fitGraph(subNetComponent);
 	}
 
-	// ---------------------------------------------------------------- shared cell & arc helpers
+	// shared cell & arc helpers
 
 	private Object insertPlaceVertex(
 		mxGraph targetGraph,
@@ -1032,7 +1032,7 @@ public class PetriNetViewer extends JPanel {
 		return updates;
 	}
 
-	// ---------------------------------------------------------------- UI layout & controls
+	// UI layout & controls
 
 	private JPanel createToolbar() {
 		JPanel container = UiTheme.createToolbarPanel();
@@ -1223,7 +1223,7 @@ public class PetriNetViewer extends JPanel {
 		selectStep(step);
 	}
 
-	// ---------------------------------------------------------------- mouse interaction
+	// mouse interaction
 
 	private void installMainMouseListener() {
 		mainComponent.getGraphControl().addMouseListener(new MouseAdapter() {
@@ -1342,7 +1342,7 @@ public class PetriNetViewer extends JPanel {
 		}
 	}
 
-	// ---------------------------------------------------------------- details formatting
+	// details formatting
 
 	private void showOverviewDetails() {
 		PetriNet net = scenarioPetriNet.getNet();
@@ -1534,7 +1534,7 @@ public class PetriNetViewer extends JPanel {
 		);
 	}
 
-	// ---------------------------------------------------------------- small utilities
+	// small utilities
 
 	private static Map<Place, Vertex> mapVertexByPlace(AttackScenarioPetriNet scenarioPetriNet) {
 		Map<Place, Vertex> mapping = new LinkedHashMap<>();

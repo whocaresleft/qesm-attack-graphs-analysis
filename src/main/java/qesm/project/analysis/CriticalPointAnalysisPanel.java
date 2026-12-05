@@ -257,7 +257,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		return "stepTier" + tier;
 	}
 
-	// ---------------------------------------------------------------- UI assembly
+	// UI assembly
 
 	private void configureControls() {
 		this.runSelector.setName("criticalRunSelector");
@@ -427,7 +427,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		});
 	}
 
-	// ---------------------------------------------------------------- metrics & rendering
+	// metrics & rendering
 
 	/**
 	 * Formats a descriptive window title for the given analyzed result.
@@ -717,7 +717,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		return isInitial ? base + ";" + STYLE_KEY_TOKENS + "=1" : base;
 	}
 
-	// ---------------------------------------------------------------- selection & details
+	// selection & details
 
 	private void handleVertexClicked(Vertex vertex) {
 		if (vertex instanceof Access access) {
@@ -958,7 +958,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		}
 	}
 
-	// ---------------------------------------------------------------- styles & helpers
+	// styles & helpers
 
 	private static mxGraph createReadOnlyGraph() {
 		mxGraph g = new mxGraph();
