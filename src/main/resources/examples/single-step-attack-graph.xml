@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackGraph uuid="00000000-0000-0000-0000-000000000005" name="Single-Step-Attack-Graph">
   <vertices>
-    <access uuid="00000000-0000-0000-0000-0000000005a1" name="StartAccess"/>
+    <access uuid="00000000-0000-0000-0000-0000000005a1" name="StartAccess">
+      <detectionTime type="exponential" rate="0.02"/>
+    </access>
     <goal uuid="00000000-0000-0000-0000-0000000005e1" name="Goal" value="10.0"/>
   </vertices>
   <steps>

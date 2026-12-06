@@ -24,11 +24,12 @@ import org.oristool.petrinet.PetriNet;
  * Computes asymptotic stationary state probabilities and exact analytical mean transient sojourn times
  * over {@code [0, +Infinity)} using SIRIO's reachability graph and embedded DTMC.
  */
-final class SirioSteadyStateEngine {
+final class SirioSteadyStateEngine implements SteadyStateEngine {
 
 	private static final double PROBABILITY_EPSILON = 1e-12;
 
-	SteadyStateSolution compute(PetriNet net, Marking initialMarking, MarkingCondition stopCondition) {
+	@Override
+	public SteadyStateSolution compute(PetriNet net, Marking initialMarking, MarkingCondition stopCondition) {
 		DTMC<SPNState> dtmc = GSPNReachability.builder()
 			.stopOn(stopCondition)
 			.build()

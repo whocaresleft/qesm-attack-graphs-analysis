@@ -23,9 +23,9 @@ import qesm.project.scenario.AttackScenario;
  * Aggregates raw {@link TransientSolution} state probabilities into domain-level curves,
  * exposure times, and detection breakdowns stored in {@link ScenarioAnalysisResult}.
  */
-final class TransientMetricsAggregator {
+final class MetricsAggregator {
 
-	private TransientMetricsAggregator() {}
+	private MetricsAggregator() {}
 
 	static ScenarioAnalysisResult aggregate(
 		AttackScenario scenario,

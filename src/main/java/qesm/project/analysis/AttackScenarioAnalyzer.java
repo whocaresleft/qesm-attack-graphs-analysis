@@ -94,7 +94,7 @@ public final class AttackScenarioAnalyzer implements ScenarioAnalyzer {
 				petriNet.getInitialMarking(),
 				petriNet.getStopMarkingCondition()
 			);
-			return TransientMetricsAggregator.aggregateSteadyState(scenario, petriNet, timeStep, steadySolution);
+			return MetricsAggregator.aggregateSteadyState(scenario, petriNet, timeStep, steadySolution);
 		}
 
 		double[] timePoints = buildTimePoints(timeBound, timeStep);
@@ -105,7 +105,7 @@ public final class AttackScenarioAnalyzer implements ScenarioAnalyzer {
 			timePoints
 		);
 
-		return TransientMetricsAggregator.aggregate(scenario, petriNet, timeBound, timeStep, timePoints, solution);
+		return MetricsAggregator.aggregate(scenario, petriNet, timeBound, timeStep, timePoints, solution);
 	}
 
 	/**
