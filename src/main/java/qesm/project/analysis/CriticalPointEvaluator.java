@@ -1,7 +1,6 @@
 package qesm.project.analysis;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,7 +36,6 @@ public final class CriticalPointEvaluator {
 		return INSTANCE;
 	}
 
-	@SuppressWarnings("null")
 	public CriticalPointReport evaluate(ScenarioAnalysisResult result) {
 		Objects.requireNonNull(result, "result must not be null");
 		AttackScenario scenario = result.getScenario();
@@ -110,20 +108,26 @@ public final class CriticalPointEvaluator {
 			stepByUuid.put(step.getUuid(), metrics);
 		}
 
-		accessMetrics.sort(
-			Comparator.comparingDouble(AccessCriticality::exposureTime).reversed()
-				.thenComparing(AccessCriticality::monitored)
-				.thenComparing(m -> m.access().getName())
-		);
-		stepMetrics.sort(
-			Comparator.comparingDouble(StepCriticality::executionTime).reversed()
-				.thenComparing(m -> m.step().getName())
-		);
-		goalMetrics.sort(
-			Comparator.comparingDouble(GoalCriticality::reachProbability).reversed()
-				.thenComparingDouble(m -> -m.expectedDamage())
-				.thenComparing(m -> m.goal().getName())
-		);
+		accessMetrics.sort((a, b) -> {
+			int byExposure = Double.compare(b.exposureTime(), a.exposureTime());
+			if (byExposure != 0) {
+				return byExposure;
+			}
+			int byMonitored = Boolean.compare(a.monitored(), b.monitored());
+			return byMonitored != 0 ? byMonitored : a.access().getName().compareTo(b.access().getName());
+		});
+		stepMetrics.sort((a, b) -> {
+			int byExec = Double.compare(b.executionTime(), a.executionTime());
+			return byExec != 0 ? byExec : a.step().getName().compareTo(b.step().getName());
+		});
+		goalMetrics.sort((a, b) -> {
+			int byReach = Double.compare(b.reachProbability(), a.reachProbability());
+			if (byReach != 0) {
+				return byReach;
+			}
+			int byDamage = Double.compare(b.expectedDamage(), a.expectedDamage());
+			return byDamage != 0 ? byDamage : a.goal().getName().compareTo(b.goal().getName());
+		});
 
 		Optional<AccessCriticality> priorityAccess = pickPriorityAccessRecommendation(accessMetrics);
 		return new CriticalPointReport(
@@ -149,6 +153,9 @@ public final class CriticalPointEvaluator {
 	public static int computeHeatTier(double value, double maxValue) {
 		if (value <= EPSILON || maxValue <= 1e-9) {
 			return 0;
+		}
+		if (Double.isInfinite(value)) {
+			return 4;
 		}
 		double ratio = value / maxValue;
 		if (ratio <= 0.25) {

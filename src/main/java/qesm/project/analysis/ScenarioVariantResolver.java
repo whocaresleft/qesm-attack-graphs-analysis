@@ -12,8 +12,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import org.jspecify.annotations.NonNull;
-
 import qesm.project.graph.AttackGraph;
 import qesm.project.graph.vertex.Goal;
 import qesm.project.graph.vertex.Vertex;
@@ -63,7 +61,7 @@ public final class ScenarioVariantResolver {
 	private final Map<PetriNetCacheKey, AttackScenarioPetriNet> cachedPetriNets = new LinkedHashMap<>();
 	private final Map<AnalysisCacheKey, ScenarioAnalysisResult> cachedAnalysisResults = new LinkedHashMap<>();
 
-	public void registerStrategies(Collection<@NonNull StrategyOption> options) {
+	public void registerStrategies(Collection<StrategyOption> options) {
 		Objects.requireNonNull(options, "options must not be null");
 		for (StrategyOption option : options) {
 			this.registeredStrategies.putIfAbsent(option.strategyClass(), option);
@@ -86,7 +84,7 @@ public final class ScenarioVariantResolver {
 
 	public List<TargetScenarioEntry> buildTargetScenarios(
 		List<AttackScenario> selectedScenarios,
-		Collection<Class<? extends AttackStrategy>> selectedStrategies
+		Collection<? extends Class<? extends AttackStrategy>> selectedStrategies
 	) {
 		Set<Class<? extends AttackStrategy>> selectedStrategySet = new LinkedHashSet<>(selectedStrategies);
 		Map<AttackScenarioSignature, Set<Class<? extends AttackStrategy>>> seenBySignature = new HashMap<>();
@@ -152,7 +150,7 @@ public final class ScenarioVariantResolver {
 			AnalysisCacheKey analysisKey = new AnalysisCacheKey(
 				target.cacheKey(),
 				scenario.getTimeBound(),
-				timeStep
+				effectiveTimeStep(scenario.getTimeBound(), timeStep)
 			);
 			ScenarioAnalysisResult result = this.cachedAnalysisResults.computeIfAbsent(
 				analysisKey,
@@ -174,10 +172,14 @@ public final class ScenarioVariantResolver {
 			PetriNetCacheKey cacheKey = cacheKeys.get(idx);
 			this.cachedPetriNets.put(cacheKey, result.getPetriNet());
 			this.cachedAnalysisResults.put(
-				new AnalysisCacheKey(cacheKey, result.getTimeBound(), timeStep),
+				new AnalysisCacheKey(cacheKey, result.getTimeBound(), effectiveTimeStep(result.getTimeBound(), timeStep)),
 				result
 			);
 		}
+	}
+
+	private static double effectiveTimeStep(double timeBound, double timeStep) {
+		return Double.isInfinite(timeBound) ? 0.0 : timeStep;
 	}
 
 	private AttackStrategy instantiateStrategy(Class<? extends AttackStrategy> strategyClass) {

@@ -7,7 +7,6 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -521,13 +520,13 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		this.summaryLabel.setText(html.toString());
 	}
 
-	@SuppressWarnings("null")
 	private void renderGraphForCurrentResult() {
 		clearGraphCells();
-		if (this.currentReport == null) {
+		CriticalPointReport report = this.currentReport;
+		if (report == null) {
 			return;
 		}
-		AttackScenario scenario = this.currentReport.result().getScenario();
+		AttackScenario scenario = report.result().getScenario();
 		AttackGraph attackGraph = scenario.getGraph();
 		Set<UUID> initialUuids = collectInitialUuids(scenario);
 		boolean showStepHeat = this.highlightStepsCheckBox.isSelected();
@@ -540,11 +539,11 @@ public class CriticalPointAnalysisPanel extends JPanel {
 			this.graph.removeCells(this.graph.getChildCells(parent));
 
 			List<Vertex> vertices = new ArrayList<>(attackGraph.getVertices());
-			vertices.sort(Comparator.comparing(Vertex::getName));
+			vertices.sort((a, b) -> a.getName().compareTo(b.getName()));
 			for (Vertex vertex : vertices) {
 				boolean isInitial = initialUuids.contains(vertex.getUuid());
-				String label = buildVertexLabel(vertex);
-				String style = resolveVertexStyle(vertex, isInitial);
+				String label = buildVertexLabel(vertex, report);
+				String style = resolveVertexStyle(vertex, isInitial, report);
 				Object cell = this.graph.insertVertex(parent, null, label, 0, 0, PLACE_SIZE, PLACE_SIZE, style);
 				vertexCells.put(vertex.getUuid(), cell);
 				this.vertexByCell.put(cell, vertex);
@@ -552,9 +551,9 @@ public class CriticalPointAnalysisPanel extends JPanel {
 			}
 
 			List<Step> steps = new ArrayList<>(attackGraph.getSteps());
-			steps.sort(Comparator.comparing(Step::getName));
+			steps.sort((a, b) -> a.getName().compareTo(b.getName()));
 			for (Step step : steps) {
-				StepCriticality metrics = this.currentReport.stepByUuid().get(step.getUuid());
+				StepCriticality metrics = report.stepByUuid().get(step.getUuid());
 				double execTime = metrics != null ? metrics.executionTime() : 0.0;
 				boolean activeStep = execTime > CriticalPointEvaluator.EPSILON;
 				String label = showStepHeat && activeStep
@@ -591,9 +590,9 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		fitGraph();
 	}
 
-	private String buildVertexLabel(Vertex vertex) {
+	private String buildVertexLabel(Vertex vertex, CriticalPointReport report) {
 		if (vertex instanceof Access) {
-			AccessCriticality m = this.currentReport.accessByUuid().get(vertex.getUuid());
+			AccessCriticality m = report.accessByUuid().get(vertex.getUuid());
 			if (m != null && m.exposureTime() > CriticalPointEvaluator.EPSILON) {
 				String line = vertex.getName() + "\ntau=" + formatDecimal(m.exposureTime(), 2);
 				return m.monitored() ? line : line + "\n! no sensor";
@@ -601,7 +600,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 			return vertex.getName();
 		}
 		if (vertex instanceof Goal) {
-			GoalCriticality m = this.currentReport.goalByUuid().get(vertex.getUuid());
+			GoalCriticality m = report.goalByUuid().get(vertex.getUuid());
 			if (m != null && m.reachProbability() > 1e-4) {
 				return vertex.getName() + "\nP=" + formatPercent(m.reachProbability());
 			}
@@ -610,15 +609,15 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		return vertex.getName();
 	}
 
-	private String resolveVertexStyle(Vertex vertex, boolean isInitial) {
+	private String resolveVertexStyle(Vertex vertex, boolean isInitial, CriticalPointReport report) {
 		String base;
 		if (vertex instanceof Access) {
-			AccessCriticality m = this.currentReport.accessByUuid().get(vertex.getUuid());
+			AccessCriticality m = report.accessByUuid().get(vertex.getUuid());
 			int tier = m != null ? m.heatTier() : 0;
 			boolean unmonitoredActive = m != null && !m.monitored() && m.exposureTime() > CriticalPointEvaluator.EPSILON;
 			base = accessStyleName(tier, unmonitoredActive);
 		} else if (vertex instanceof Goal) {
-			GoalCriticality m = this.currentReport.goalByUuid().get(vertex.getUuid());
+			GoalCriticality m = report.goalByUuid().get(vertex.getUuid());
 			int tier = m != null ? m.heatTier() : 0;
 			base = goalStyleName(tier);
 		} else {

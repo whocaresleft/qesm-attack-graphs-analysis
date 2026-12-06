@@ -73,15 +73,15 @@ public class AttackScenarioXmlMapper {
 		return goal;
 	}
 	
-	@SuppressWarnings("null")
 	private static AttackStrategy toAttackStrategy(String as) {
 		if (as == null) throw new XmlMappingException("Attack strategy is null");
 		String normalized = normalizeStrategyName(as);
-		return ServiceLoader.load(AttackStrategy.class).stream()
-			.filter(provider -> normalizeStrategyName(provider.type().getSimpleName()).equals(normalized))
-			.findFirst()
-			.map(ServiceLoader.Provider::get)
-			.orElseThrow(() -> new XmlMappingException("Strategy unknown: " + as));
+		for (AttackStrategy strategy : ServiceLoader.load(AttackStrategy.class)) {
+			if (normalizeStrategyName(strategy.getClass().getSimpleName()).equals(normalized)) {
+				return strategy;
+			}
+		}
+		throw new XmlMappingException("Strategy unknown: " + as);
 	}
 
 	private static String normalizeStrategyName(String name) {

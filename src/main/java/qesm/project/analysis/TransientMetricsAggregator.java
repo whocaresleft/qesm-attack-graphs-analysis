@@ -68,13 +68,13 @@ final class TransientMetricsAggregator {
 		Map<String, Double> accessReachByName = new LinkedHashMap<>();
 		Map<UUID, Double> accessReachByUuid = new LinkedHashMap<>();
 		for (AccessPlace ap : accessPlaces) {
-			accessReachByName.put(ap.name(), Double.valueOf(0.0));
+			accessReachByName.put(ap.displayKey(), Double.valueOf(0.0));
 			accessReachByUuid.put(ap.uuid(), Double.valueOf(0.0));
 		}
 		Map<String, Double> goalReachByName = new LinkedHashMap<>();
 		Map<UUID, Double> goalReachByUuid = new LinkedHashMap<>();
 		for (GoalValuePlace gvp : goalPlaces) {
-			goalReachByName.put(gvp.name(), Double.valueOf(0.0));
+			goalReachByName.put(gvp.displayKey(), Double.valueOf(0.0));
 			goalReachByUuid.put(gvp.uuid(), Double.valueOf(0.0));
 		}
 
@@ -145,7 +145,7 @@ final class TransientMetricsAggregator {
 			for (AccessPlace ap : accessPlaces) {
 				if (marking.getTokens(ap.place()) > 0) {
 					accessReachByName.merge(
-						ap.name(),
+						ap.displayKey(),
 						Double.valueOf(endProb),
 						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
 					);
@@ -159,7 +159,7 @@ final class TransientMetricsAggregator {
 			for (GoalValuePlace gvp : goalPlaces) {
 				if (marking.getTokens(gvp.place()) > 0) {
 					goalReachByName.merge(
-						gvp.name(),
+						gvp.displayKey(),
 						Double.valueOf(endProb),
 						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
 					);
@@ -178,7 +178,7 @@ final class TransientMetricsAggregator {
 		for (int aIdx = 0; aIdx < accessPlaces.size(); aIdx++) {
 			double exposure = trapezoidalIntegral(timePoints, accessInProgressCurves[aIdx]);
 			AccessPlace ap = accessPlaces.get(aIdx);
-			accessExposures.put(ap.name(), Double.valueOf(exposure));
+			accessExposures.put(ap.displayKey(), Double.valueOf(exposure));
 			accessExposuresByUuid.put(ap.uuid(), Double.valueOf(exposure));
 		}
 
@@ -187,7 +187,7 @@ final class TransientMetricsAggregator {
 		for (int sIdx = 0; sIdx < stepPlaces.size(); sIdx++) {
 			double executionTime = trapezoidalIntegral(timePoints, stepOngoingCurves[sIdx]);
 			StepOngoingPlace sp = stepPlaces.get(sIdx);
-			stepExecutionTimes.put(sp.name(), Double.valueOf(executionTime));
+			stepExecutionTimes.put(sp.displayKey(), Double.valueOf(executionTime));
 			stepExecutionsByUuid.put(sp.uuid(), Double.valueOf(executionTime));
 		}
 
@@ -225,6 +225,215 @@ final class TransientMetricsAggregator {
 		);
 	}
 
+	static ScenarioAnalysisResult aggregateSteadyState(
+		AttackScenario scenario,
+		AttackScenarioPetriNet petriNet,
+		double timeStep,
+		SteadyStateSolution solution
+	) {
+		MarkingCondition goalCondition = MarkingCondition.fromString(petriNet.getGoalCondition());
+		MarkingCondition failCondition = petriNet.getFailCondition()
+			.map(MarkingCondition::fromString)
+			.orElse(null);
+
+		List<GoalValuePlace> goalPlaces = extractGoalPlaces(scenario, petriNet);
+		List<AccessPlace> accessPlaces = extractAccessPlaces(scenario, petriNet);
+		List<StepOngoingPlace> stepPlaces = extractStepOngoingPlaces(scenario, petriNet);
+		DetectionPlacesByCause detectionByCause = classifyDetectionPlaces(petriNet);
+
+		Map<String, Double> detectionProbByPlace = new LinkedHashMap<>();
+		for (Place detPlace : petriNet.getDetectionPlaces()) {
+			detectionProbByPlace.put(detPlace.getName(), Double.valueOf(0.0));
+		}
+		Map<String, Double> accessReachByName = new LinkedHashMap<>();
+		Map<UUID, Double> accessReachByUuid = new LinkedHashMap<>();
+		Map<String, Double> accessExposures = new LinkedHashMap<>();
+		Map<UUID, Double> accessExposuresByUuid = new LinkedHashMap<>();
+		for (AccessPlace ap : accessPlaces) {
+			accessReachByName.put(ap.displayKey(), Double.valueOf(0.0));
+			accessReachByUuid.put(ap.uuid(), Double.valueOf(0.0));
+			accessExposures.put(ap.displayKey(), Double.valueOf(0.0));
+			accessExposuresByUuid.put(ap.uuid(), Double.valueOf(0.0));
+		}
+		Map<String, Double> goalReachByName = new LinkedHashMap<>();
+		Map<UUID, Double> goalReachByUuid = new LinkedHashMap<>();
+		for (GoalValuePlace gvp : goalPlaces) {
+			goalReachByName.put(gvp.displayKey(), Double.valueOf(0.0));
+			goalReachByUuid.put(gvp.uuid(), Double.valueOf(0.0));
+		}
+		Map<String, Double> stepExecutionTimes = new LinkedHashMap<>();
+		Map<UUID, Double> stepExecutionsByUuid = new LinkedHashMap<>();
+		for (StepOngoingPlace sp : stepPlaces) {
+			stepExecutionTimes.put(sp.displayKey(), Double.valueOf(0.0));
+			stepExecutionsByUuid.put(sp.uuid(), Double.valueOf(0.0));
+		}
+
+		double finalGoalProb = 0.0;
+		double finalDetectedProb = 0.0;
+		double finalInProgressProb = 0.0;
+		double finalExpectedValue = 0.0;
+		double finalVertexDetProb = 0.0;
+		double finalStepOngoingDetProb = 0.0;
+		double finalStepFailureDetProb = 0.0;
+
+		for (Map.Entry<Marking, Double> entry : solution.stationaryProbabilities().entrySet()) {
+			Marking marking = entry.getKey();
+			Double probObj = entry.getValue();
+			double prob = probObj != null ? probObj.doubleValue() : 0.0;
+
+			boolean isGoal = goalCondition.evaluate(marking);
+			boolean isDetected = !isGoal && failCondition != null && failCondition.evaluate(marking);
+			double markingGoalValue = computeMarkingGoalValue(marking, goalPlaces);
+
+			if (isGoal) {
+				finalGoalProb += prob;
+			} else if (isDetected) {
+				finalDetectedProb += prob;
+				if (anyPlaceMarked(marking, detectionByCause.vertexDetection())) {
+					finalVertexDetProb += prob;
+				} else if (anyPlaceMarked(marking, detectionByCause.stepOngoingDetection())) {
+					finalStepOngoingDetProb += prob;
+				} else if (anyPlaceMarked(marking, detectionByCause.stepFailureDetection())) {
+					finalStepFailureDetProb += prob;
+				}
+				for (Place detPlace : petriNet.getDetectionPlaces()) {
+					if (marking.getTokens(detPlace) > 0) {
+						detectionProbByPlace.merge(
+							detPlace.getName(),
+							Double.valueOf(prob),
+							(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+						);
+					}
+				}
+			} else {
+				finalInProgressProb += prob;
+			}
+			finalExpectedValue += markingGoalValue * prob;
+
+			for (AccessPlace ap : accessPlaces) {
+				if (marking.getTokens(ap.place()) > 0) {
+					accessReachByName.merge(
+						ap.displayKey(),
+						Double.valueOf(prob),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+					accessReachByUuid.merge(
+						ap.uuid(),
+						Double.valueOf(prob),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+				}
+			}
+			for (GoalValuePlace gvp : goalPlaces) {
+				if (marking.getTokens(gvp.place()) > 0) {
+					goalReachByName.merge(
+						gvp.displayKey(),
+						Double.valueOf(prob),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+					goalReachByUuid.merge(
+						gvp.uuid(),
+						Double.valueOf(prob),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+				}
+			}
+		}
+
+		double meanAttackDuration = 0.0;
+		for (Map.Entry<Marking, Double> entry : solution.transientSojournTimes().entrySet()) {
+			Marking marking = entry.getKey();
+			boolean isGoal = goalCondition.evaluate(marking);
+			boolean isDetected = !isGoal && failCondition != null && failCondition.evaluate(marking);
+			if (isGoal || isDetected) {
+				continue;
+			}
+			Double tauObj = entry.getValue();
+			double tau = tauObj != null ? tauObj.doubleValue() : 0.0;
+			meanAttackDuration += tau;
+			for (AccessPlace ap : accessPlaces) {
+				if (marking.getTokens(ap.place()) > 0) {
+					accessExposures.merge(
+						ap.displayKey(),
+						Double.valueOf(tau),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+					accessExposuresByUuid.merge(
+						ap.uuid(),
+						Double.valueOf(tau),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+				}
+			}
+			for (StepOngoingPlace sp : stepPlaces) {
+				if (marking.getTokens(sp.place()) > 0) {
+					stepExecutionTimes.merge(
+						sp.displayKey(),
+						Double.valueOf(tau),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+					stepExecutionsByUuid.merge(
+						sp.uuid(),
+						Double.valueOf(tau),
+						(a, b) -> Double.valueOf(a.doubleValue() + b.doubleValue())
+					);
+				}
+			}
+		}
+
+		for (Marking recurrent : solution.recurrentMarkings()) {
+			boolean isGoal = goalCondition.evaluate(recurrent);
+			boolean isDetected = !isGoal && failCondition != null && failCondition.evaluate(recurrent);
+			if (isGoal || isDetected) {
+				continue;
+			}
+			meanAttackDuration = Double.POSITIVE_INFINITY;
+			for (AccessPlace ap : accessPlaces) {
+				if (recurrent.getTokens(ap.place()) > 0) {
+					accessExposures.put(ap.displayKey(), Double.valueOf(Double.POSITIVE_INFINITY));
+					accessExposuresByUuid.put(ap.uuid(), Double.valueOf(Double.POSITIVE_INFINITY));
+				}
+			}
+			for (StepOngoingPlace sp : stepPlaces) {
+				if (recurrent.getTokens(sp.place()) > 0) {
+					stepExecutionTimes.put(sp.displayKey(), Double.valueOf(Double.POSITIVE_INFINITY));
+					stepExecutionsByUuid.put(sp.uuid(), Double.valueOf(Double.POSITIVE_INFINITY));
+				}
+			}
+		}
+
+		Map<UUID, Double> ownerDetectionProbabilitiesByUuid = computeOwnerDetectionProbabilities(
+			scenario,
+			petriNet,
+			detectionProbByPlace
+		);
+
+		return ScenarioAnalysisResult.createInfiniteHorizon(
+			scenario,
+			petriNet,
+			timeStep,
+			finalGoalProb,
+			finalDetectedProb,
+			finalInProgressProb,
+			finalExpectedValue,
+			finalVertexDetProb,
+			finalStepOngoingDetProb,
+			finalStepFailureDetProb,
+			meanAttackDuration,
+			sortDescendingByValue(detectionProbByPlace),
+			sortDescendingByValue(accessExposures),
+			sortDescendingByValue(accessReachByName),
+			sortDescendingByValue(stepExecutionTimes),
+			sortDescendingByValue(goalReachByName),
+			accessExposuresByUuid,
+			accessReachByUuid,
+			stepExecutionsByUuid,
+			goalReachByUuid,
+			ownerDetectionProbabilitiesByUuid,
+			solution.reachableMarkingsCount()
+		);
+	}
+
 	private static Map<UUID, Double> computeOwnerDetectionProbabilities(
 		AttackScenario scenario,
 		AttackScenarioPetriNet petriNet,
@@ -253,34 +462,60 @@ final class TransientMetricsAggregator {
 	}
 
 	private static List<GoalValuePlace> extractGoalPlaces(AttackScenario scenario, AttackScenarioPetriNet petriNet) {
-		List<GoalValuePlace> goalPlaces = new ArrayList<>();
+		List<Goal> goals = new ArrayList<>();
+		Map<String, Integer> nameCounts = new LinkedHashMap<>();
 		for (Vertex vertex : scenario.getGraph().getVertices()) {
 			if (vertex instanceof Goal goal) {
-				Place place = petriNet.getVertexPlace(goal.getUuid()).orElseThrow();
-				goalPlaces.add(new GoalValuePlace(goal.getUuid(), goal.getName(), place, goal.getValue()));
+				goals.add(goal);
+				nameCounts.merge(goal.getName(), Integer.valueOf(1), (a, b) -> a + b);
 			}
+		}
+		List<GoalValuePlace> goalPlaces = new ArrayList<>(goals.size());
+		for (Goal goal : goals) {
+			Place place = petriNet.getVertexPlace(goal.getUuid()).orElseThrow();
+			String key = disambiguateKey(goal.getName(), goal.getUuid(), nameCounts);
+			goalPlaces.add(new GoalValuePlace(goal.getUuid(), key, place, goal.getValue()));
 		}
 		return goalPlaces;
 	}
 
 	private static List<AccessPlace> extractAccessPlaces(AttackScenario scenario, AttackScenarioPetriNet petriNet) {
-		List<AccessPlace> accessPlaces = new ArrayList<>();
+		List<Access> accesses = new ArrayList<>();
+		Map<String, Integer> nameCounts = new LinkedHashMap<>();
 		for (Vertex vertex : scenario.getGraph().getVertices()) {
 			if (vertex instanceof Access access) {
-				Place place = petriNet.getVertexPlace(access.getUuid()).orElseThrow();
-				accessPlaces.add(new AccessPlace(access.getUuid(), access.getName(), place));
+				accesses.add(access);
+				nameCounts.merge(access.getName(), Integer.valueOf(1), (a, b) -> a + b);
 			}
+		}
+		List<AccessPlace> accessPlaces = new ArrayList<>(accesses.size());
+		for (Access access : accesses) {
+			Place place = petriNet.getVertexPlace(access.getUuid()).orElseThrow();
+			String key = disambiguateKey(access.getName(), access.getUuid(), nameCounts);
+			accessPlaces.add(new AccessPlace(access.getUuid(), key, place));
 		}
 		return accessPlaces;
 	}
 
 	private static List<StepOngoingPlace> extractStepOngoingPlaces(AttackScenario scenario, AttackScenarioPetriNet petriNet) {
-		List<StepOngoingPlace> stepPlaces = new ArrayList<>();
+		Map<String, Integer> nameCounts = new LinkedHashMap<>();
+		for (Step step : scenario.getGraph().getSteps()) {
+			nameCounts.merge(step.getName(), Integer.valueOf(1), (a, b) -> a + b);
+		}
+		List<StepOngoingPlace> stepPlaces = new ArrayList<>(scenario.getGraph().getSteps().size());
 		for (Step step : scenario.getGraph().getSteps()) {
 			Place ongoingPlace = petriNet.getStepOngoingPlace(step.getUuid()).orElseThrow();
-			stepPlaces.add(new StepOngoingPlace(step.getUuid(), step.getName(), ongoingPlace));
+			String key = disambiguateKey(step.getName(), step.getUuid(), nameCounts);
+			stepPlaces.add(new StepOngoingPlace(step.getUuid(), key, ongoingPlace));
 		}
 		return stepPlaces;
+	}
+
+	private static String disambiguateKey(String name, UUID uuid, Map<String, Integer> nameCounts) {
+		if (nameCounts.getOrDefault(name, Integer.valueOf(0)).intValue() <= 1) {
+			return name;
+		}
+		return name + " (" + uuid + ")";
 	}
 
 	private static DetectionPlacesByCause classifyDetectionPlaces(AttackScenarioPetriNet petriNet) {
@@ -340,11 +575,11 @@ final class TransientMetricsAggregator {
 		return Collections.unmodifiableMap(sorted);
 	}
 
-	private record GoalValuePlace(UUID uuid, String name, Place place, double value) {}
+	private record GoalValuePlace(UUID uuid, String displayKey, Place place, double value) {}
 
-	private record AccessPlace(UUID uuid, String name, Place place) {}
+	private record AccessPlace(UUID uuid, String displayKey, Place place) {}
 
-	private record StepOngoingPlace(UUID uuid, String name, Place place) {}
+	private record StepOngoingPlace(UUID uuid, String displayKey, Place place) {}
 
 	private record DetectionPlacesByCause(
 		List<Place> vertexDetection,

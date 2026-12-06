@@ -48,12 +48,15 @@ public class XmlHelper {
 				unmarshaller.setEventHandler(event -> event.getSeverity() < ValidationEvent.ERROR);
 			}
 			
-			Object root = unmarshaller.unmarshal(file.toFile());
+			Object root;
+			try (InputStream in = Files.newInputStream(file)) {
+				root = unmarshaller.unmarshal(in);
+			}
 			if (!type.isInstance(root)) {
 				throw new XmlLoadingException("XML is not valid: " + file.getFileName() + ", expected <" + type.getSimpleName() + ">, found <" + root.getClass().getSimpleName() + ">");
 			}
 			return type.cast(root);
-		} catch (JAXBException e) {
+		} catch (IOException | JAXBException e) {
 			throw new XmlLoadingException("XML is not valid: " + file.getFileName(), e);
 		}
 	}

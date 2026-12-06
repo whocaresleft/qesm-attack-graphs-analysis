@@ -87,7 +87,6 @@ class ScenarioVariantResolverTest {
 		resolver.registerStrategies(StrategyOption.loadAvailableStrategies());
 		resolver.registerStrategyFromInstance(customStrategy);
 
-		@SuppressWarnings("null")
 		List<TargetScenarioEntry> entries = resolver.buildTargetScenarios(
 			List.of(first, duplicateSignature),
 			List.of(customStrategy.getClass(), Random.class, Greedy.class)

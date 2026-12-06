@@ -13,4 +13,9 @@ public final class Knowledge extends Vertex implements Requirement {
 	public static Knowledge create(UUID uuid, String name) {
 		return new Knowledge(uuid, name);
 	}
+
+	@Override
+	public String toString() {
+		return "Knowledge [uuid=" + getUuid() + ", name=" + getName() + "]";
+	}
 }

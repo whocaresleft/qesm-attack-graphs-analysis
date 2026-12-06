@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -169,24 +168,6 @@ public final class AttackGraphBuilder {
 		return null;
 	}
 	
-	@Override
-	public int hashCode() {
-		return Objects.hash(vertices, name, steps, uuid);
-	}
-
-	@Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		AttackGraphBuilder other = (AttackGraphBuilder) obj;
-		return Objects.equals(vertices, other.vertices) && Objects.equals(name, other.name)
-				&& Objects.equals(steps, other.steps) && Objects.equals(uuid, other.uuid);
-	}
-
 	@Override
 	public String toString() {
 		return "AttackGraphBuilder [uuid=" + uuid + ", name=" + name + ", steps=" + steps + ", vertices=" + vertices + "]";

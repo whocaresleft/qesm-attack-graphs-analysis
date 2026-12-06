@@ -3,7 +3,6 @@ package qesm.project.petrinet;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -109,7 +108,7 @@ public final class AttackScenarioPetriNetMapper implements ScenarioPetriNetMappe
 			for (Vertex vertex : scenario.getInitialMarking()) marking.setTokens(placeOf(vertex.getUuid()), 1);
 			for (Step step : scenario.getGraph().getSteps()) mapStep(step);
 
-			stepSubNets.sort(Comparator.comparing(s -> s.start().getName()));
+			stepSubNets.sort((a, b) -> a.start().getName().compareTo(b.start().getName()));
 
 			return AttackScenarioPetriNet.create(
 				scenario,
@@ -157,7 +156,6 @@ public final class AttackScenarioPetriNetMapper implements ScenarioPetriNetMappe
 
 		// ---------------------------------------------------------------- steps
 
-		@SuppressWarnings("null")
 		private void mapStep(Step step) {
 			if (!(step.getDuration() instanceof Exponential duration)) throw new UnsupportedStepDurationException(step);
 
@@ -193,12 +191,13 @@ public final class AttackScenarioPetriNetMapper implements ScenarioPetriNetMappe
 			Place detectedPlace = null;
 			Transition detectionTransition = null;
 			if (step.getDetectionTime() instanceof Exponential detectionTime) {
-				detectedPlace = addDetectionPlace(base + "_detected", id, DetectionCause.STEP_ONGOING);
+				Place stepDetected = addDetectionPlace(base + "_detected", id, DetectionCause.STEP_ONGOING);
+				detectedPlace = stepDetected;
 				detectionTransition = net.addTransition(names.register(base + "_detection", id));
 				detectionTransition.addFeature(exponential(detectionTime));
 				net.addPrecondition(ongoing, detectionTransition);
 				net.addPostcondition(detectionTransition, attackerIdle);
-				detectionTransition.addFeature(setToOne(List.of(detectedPlace)));
+				detectionTransition.addFeature(setToOne(List.of(stepDetected)));
 			}
 
 			// outcome of the completed step
@@ -217,15 +216,16 @@ public final class AttackScenarioPetriNetMapper implements ScenarioPetriNetMappe
 			}
 			Place detectedAtFailure = null;
 			if (step.getFailureDetectedProbability() > 0) {
-				detectedAtFailure = addDetectionPlace(base + "_detectedAtFailure", id, DetectionCause.STEP_FAILURE);
+				Place failDetected = addDetectionPlace(base + "_detectedAtFailure", id, DetectionCause.STEP_FAILURE);
+				detectedAtFailure = failDetected;
 				Transition failureDetected = addOutcomeTransition(base + "_failureDetected", id, ended, step.getFailureDetectedProbability());
-				failureDetected.addFeature(setToOne(List.of(detectedAtFailure)));
+				failureDetected.addFeature(setToOne(List.of(failDetected)));
 				outcomeTransitions.add(failureDetected);
 			}
 
-			requiresPlaces.sort(Comparator.comparing(Place::getName));
-			outcomePlaces.sort(Comparator.comparing(Place::getName));
-			outcomeTransitions.sort(Comparator.comparing(Transition::getName));
+			requiresPlaces.sort((a, b) -> a.getName().compareTo(b.getName()));
+			outcomePlaces.sort((a, b) -> a.getName().compareTo(b.getName()));
+			outcomeTransitions.sort((a, b) -> a.getName().compareTo(b.getName()));
 
 			List<Place> internalPlaces = new ArrayList<>();
 			internalPlaces.add(ongoing);

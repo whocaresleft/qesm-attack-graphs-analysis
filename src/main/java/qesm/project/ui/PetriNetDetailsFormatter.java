@@ -1,7 +1,6 @@
 package qesm.project.ui;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -273,10 +272,9 @@ final class PetriNetDetailsFormatter {
 		return null;
 	}
 
-	@SuppressWarnings("null")
 	static List<Transition> sortedTransitions(PetriNet net) {
 		List<Transition> transitions = new ArrayList<>(net.getTransitions());
-		transitions.sort(Comparator.comparing(Transition::getName));
+		transitions.sort((a, b) -> a.getName().compareTo(b.getName()));
 		return transitions;
 	}
 

@@ -15,7 +15,7 @@ import qesm.project.scenario.AttackScenario;
  *   <li>detected at failure: {@code (1 - pOngoing) * failureDetectedProbability}.</li>
  * </ul>
  */
-public class Cautious implements AttackStrategy {
+public final class Cautious implements AttackStrategy {
 	
 	@Override
 	public double weightOf(Step step, AttackScenario scenario) {
@@ -28,5 +28,20 @@ public class Cautious implements AttackStrategy {
 			detectedWhileOngoing = detection.getRate() / (detection.getRate() + duration.getRate());
 		}
 		return detectedWhileOngoing + (1.0 - detectedWhileOngoing) * step.getFailureDetectedProbability();
+	}
+
+	@Override
+	public int hashCode() {
+		return Cautious.class.hashCode();
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		return obj instanceof Cautious;
+	}
+
+	@Override
+	public String toString() {
+		return "Cautious";
 	}
 }

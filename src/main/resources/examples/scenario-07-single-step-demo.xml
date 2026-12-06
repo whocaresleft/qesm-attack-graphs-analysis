@@ -3,7 +3,7 @@
                 name="Demo - Single Step Translation"
                 strategy="random"
                 goalsRequired="ANY"
-                timeBound="30.0">
+                timeBound="INF">
   <graph ref="00000000-0000-0000-0000-000000000005"/>
   <targets>
     <goalRef ref="00000000-0000-0000-0000-0000000005e1"/>

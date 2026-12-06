@@ -44,6 +44,6 @@ public final class Access extends Vertex implements Requirement, Outcome {
 
 	@Override
 	public String toString() {
-		return "Access [detectionTime=" + detectionTime + "]";
+		return "Access [uuid=" + getUuid() + ", name=" + getName() + ", detectionTime=" + detectionTime + "]";
 	}
 }

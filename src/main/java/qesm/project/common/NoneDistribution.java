@@ -25,4 +25,9 @@ public final class NoneDistribution implements Distribution {
 	public boolean equals(Object obj) {
 		return obj instanceof NoneDistribution;
 	}
+
+	@Override
+	public String toString() {
+		return "NoneDistribution";
+	}
 }

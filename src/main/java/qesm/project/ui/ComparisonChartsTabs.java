@@ -143,6 +143,9 @@ final class ComparisonChartsTabs {
 
 		Set<String> usedSeriesKeys = new HashSet<>();
 		for (ScenarioAnalysisResult result : results) {
+			if (!result.hasTimeSeries()) {
+				continue;
+			}
 			String baseSeriesKey = result.getScenario().getName() + " (" + result.getStrategyName() + ")";
 			String seriesKey = uniqueSeriesKey(baseSeriesKey, usedSeriesKeys);
 			double[] timePoints = result.getTimePoints();
@@ -236,9 +239,11 @@ final class ComparisonChartsTabs {
 
 	private void renderDetectionBreakdownFor(ScenarioAnalysisResult result) {
 		this.detectionBreakdownDataset.removeAllSeries();
-		addTableCurveSeries(this.detectionBreakdownDataset, "Vertex Sensor Detection", result.getTimePoints(), result.getVertexDetectedProbabilityCurve());
-		addTableCurveSeries(this.detectionBreakdownDataset, "Step Ongoing Detection", result.getTimePoints(), result.getStepOngoingDetectedProbabilityCurve());
-		addTableCurveSeries(this.detectionBreakdownDataset, "Step Failure Detection", result.getTimePoints(), result.getStepFailureDetectedProbabilityCurve());
+		if (result.hasTimeSeries()) {
+			addTableCurveSeries(this.detectionBreakdownDataset, "Vertex Sensor Detection", result.getTimePoints(), result.getVertexDetectedProbabilityCurve());
+			addTableCurveSeries(this.detectionBreakdownDataset, "Step Ongoing Detection", result.getTimePoints(), result.getStepOngoingDetectedProbabilityCurve());
+			addTableCurveSeries(this.detectionBreakdownDataset, "Step Failure Detection", result.getTimePoints(), result.getStepFailureDetectedProbabilityCurve());
+		}
 		this.detectionBreakdownChart.setTitle(
 			"Detection Breakdown - " + result.getScenario().getName()
 				+ " [" + result.getStrategyName() + "] (T=" + result.getTimeBound() + ")"
@@ -258,19 +263,38 @@ final class ComparisonChartsTabs {
 		this.updatingBreakdownSelector = true;
 		try {
 			DefaultComboBoxModel<BreakdownRunOption> model = new DefaultComboBoxModel<>();
-			for (ScenarioAnalysisResult result : results) {
+			int preferredIndex = 0;
+			boolean foundTimed = false;
+			for (int i = 0; i < results.size(); i++) {
+				ScenarioAnalysisResult result = results.get(i);
 				model.addElement(new BreakdownRunOption(result));
+				if (!foundTimed && result.hasTimeSeries()) {
+					preferredIndex = i;
+					foundTimed = true;
+				}
 			}
 			this.detectionBreakdownRunSelector.setModel(model);
 			boolean hasResults = !results.isEmpty();
 			this.detectionBreakdownRunSelector.setEnabled(hasResults);
 			if (hasResults) {
-				this.detectionBreakdownRunSelector.setSelectedIndex(0);
-				renderDetectionBreakdownFor(results.get(0));
+				this.detectionBreakdownRunSelector.setSelectedIndex(preferredIndex);
+				renderDetectionBreakdownFor(results.get(preferredIndex));
 			}
 		} finally {
 			this.updatingBreakdownSelector = false;
 		}
+	}
+
+	int getPrimaryChartSeriesCount(int tabIndex) {
+		return this.metricTabs.get(tabIndex).dataset().getSeriesCount();
+	}
+
+	int getDetectionBreakdownSeriesCount() {
+		return this.detectionBreakdownDataset.getSeriesCount();
+	}
+
+	String getDetectionBreakdownSummaryText() {
+		return this.detectionBreakdownSummaryLabel.getText();
 	}
 
 	private void styleAllCharts() {

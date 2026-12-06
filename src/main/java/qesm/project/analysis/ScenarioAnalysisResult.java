@@ -25,6 +25,8 @@ import qesm.project.scenario.AttackScenario;
  */
 public final class ScenarioAnalysisResult {
 
+	private static final double[] EMPTY_ARRAY = new double[0];
+
 	private final AttackScenario scenario;
 	private final AttackScenarioPetriNet petriNet;
 	private final double timeBound;
@@ -37,6 +39,13 @@ public final class ScenarioAnalysisResult {
 	private final double[] vertexDetectedProbabilityCurve;
 	private final double[] stepOngoingDetectedProbabilityCurve;
 	private final double[] stepFailureDetectedProbabilityCurve;
+	private final double finalGoalProbability;
+	private final double finalDetectedProbability;
+	private final double finalInProgressProbability;
+	private final double finalExpectedValue;
+	private final double finalVertexDetectedProbability;
+	private final double finalStepOngoingDetectedProbability;
+	private final double finalStepFailureDetectedProbability;
 	private final double meanAttackDuration;
 	private final Map<String, Double> detectionProbabilitiesByPlace;
 	private final Map<String, Double> accessExposureTimes;
@@ -63,6 +72,13 @@ public final class ScenarioAnalysisResult {
 		double[] vertexDetectedProbabilityCurve,
 		double[] stepOngoingDetectedProbabilityCurve,
 		double[] stepFailureDetectedProbabilityCurve,
+		double finalGoalProbability,
+		double finalDetectedProbability,
+		double finalInProgressProbability,
+		double finalExpectedValue,
+		double finalVertexDetectedProbability,
+		double finalStepOngoingDetectedProbability,
+		double finalStepFailureDetectedProbability,
 		double meanAttackDuration,
 		Map<String, Double> detectionProbabilitiesByPlace,
 		Map<String, Double> accessExposureTimes,
@@ -88,6 +104,13 @@ public final class ScenarioAnalysisResult {
 		this.vertexDetectedProbabilityCurve = vertexDetectedProbabilityCurve.clone();
 		this.stepOngoingDetectedProbabilityCurve = stepOngoingDetectedProbabilityCurve.clone();
 		this.stepFailureDetectedProbabilityCurve = stepFailureDetectedProbabilityCurve.clone();
+		this.finalGoalProbability = finalGoalProbability;
+		this.finalDetectedProbability = finalDetectedProbability;
+		this.finalInProgressProbability = finalInProgressProbability;
+		this.finalExpectedValue = finalExpectedValue;
+		this.finalVertexDetectedProbability = finalVertexDetectedProbability;
+		this.finalStepOngoingDetectedProbability = finalStepOngoingDetectedProbability;
+		this.finalStepFailureDetectedProbability = finalStepFailureDetectedProbability;
 		this.meanAttackDuration = meanAttackDuration;
 		this.detectionProbabilitiesByPlace = Collections.unmodifiableMap(new LinkedHashMap<>(detectionProbabilitiesByPlace));
 		this.accessExposureTimes = Collections.unmodifiableMap(new LinkedHashMap<>(accessExposureTimes));
@@ -128,6 +151,7 @@ public final class ScenarioAnalysisResult {
 		Map<UUID, Double> ownerDetectionProbabilitiesByUuid,
 		int reachableMarkingsCount
 	) {
+		int lastIdx = timePoints.length - 1;
 		return new ScenarioAnalysisResult(
 			scenario,
 			petriNet,
@@ -141,6 +165,72 @@ public final class ScenarioAnalysisResult {
 			vertexDetectedProbabilityCurve,
 			stepOngoingDetectedProbabilityCurve,
 			stepFailureDetectedProbabilityCurve,
+			goalProbabilityCurve[lastIdx],
+			detectedProbabilityCurve[lastIdx],
+			inProgressProbabilityCurve[lastIdx],
+			expectedValueCurve[lastIdx],
+			vertexDetectedProbabilityCurve[lastIdx],
+			stepOngoingDetectedProbabilityCurve[lastIdx],
+			stepFailureDetectedProbabilityCurve[lastIdx],
+			meanAttackDuration,
+			detectionProbabilitiesByPlace,
+			accessExposureTimes,
+			accessReachProbabilities,
+			stepExecutionTimes,
+			goalReachProbabilities,
+			accessExposuresByUuid,
+			accessReachByUuid,
+			stepExecutionsByUuid,
+			goalReachByUuid,
+			ownerDetectionProbabilitiesByUuid,
+			reachableMarkingsCount
+		);
+	}
+
+	static ScenarioAnalysisResult createInfiniteHorizon(
+		AttackScenario scenario,
+		AttackScenarioPetriNet petriNet,
+		double timeStep,
+		double finalGoalProbability,
+		double finalDetectedProbability,
+		double finalInProgressProbability,
+		double finalExpectedValue,
+		double finalVertexDetectedProbability,
+		double finalStepOngoingDetectedProbability,
+		double finalStepFailureDetectedProbability,
+		double meanAttackDuration,
+		Map<String, Double> detectionProbabilitiesByPlace,
+		Map<String, Double> accessExposureTimes,
+		Map<String, Double> accessReachProbabilities,
+		Map<String, Double> stepExecutionTimes,
+		Map<String, Double> goalReachProbabilities,
+		Map<UUID, Double> accessExposuresByUuid,
+		Map<UUID, Double> accessReachByUuid,
+		Map<UUID, Double> stepExecutionsByUuid,
+		Map<UUID, Double> goalReachByUuid,
+		Map<UUID, Double> ownerDetectionProbabilitiesByUuid,
+		int reachableMarkingsCount
+	) {
+		return new ScenarioAnalysisResult(
+			scenario,
+			petriNet,
+			Double.POSITIVE_INFINITY,
+			timeStep,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			EMPTY_ARRAY,
+			finalGoalProbability,
+			finalDetectedProbability,
+			finalInProgressProbability,
+			finalExpectedValue,
+			finalVertexDetectedProbability,
+			finalStepOngoingDetectedProbability,
+			finalStepFailureDetectedProbability,
 			meanAttackDuration,
 			detectionProbabilitiesByPlace,
 			accessExposureTimes,
@@ -176,7 +266,12 @@ public final class ScenarioAnalysisResult {
 		return this.timeStep;
 	}
 
-	/** @return defensive copy of the sampled time points */
+	/** @return {@code true} when transient time-series curves are available (finite time horizon) */
+	public boolean hasTimeSeries() {
+		return this.timePoints.length > 0;
+	}
+
+	/** @return defensive copy of the sampled time points (empty when {@code timeBound == +Infinity}) */
 	public double[] getTimePoints() {
 		return this.timePoints.clone();
 	}
@@ -283,36 +378,36 @@ public final class ScenarioAnalysisResult {
 
 	/** @return {@code P(Goal Reached)} at the final time point */
 	public double getFinalGoalProbability() {
-		return this.goalProbabilityCurve[this.goalProbabilityCurve.length - 1];
+		return this.finalGoalProbability;
 	}
 
 	/** @return {@code P(Detected)} at the final time point */
 	public double getFinalDetectedProbability() {
-		return this.detectedProbabilityCurve[this.detectedProbabilityCurve.length - 1];
+		return this.finalDetectedProbability;
 	}
 
 	/** @return {@code P(In Progress)} at the final time point */
 	public double getFinalInProgressProbability() {
-		return this.inProgressProbabilityCurve[this.inProgressProbabilityCurve.length - 1];
+		return this.finalInProgressProbability;
 	}
 
 	/** @return {@code E[Goal Value]} at the final time point */
 	public double getFinalExpectedValue() {
-		return this.expectedValueCurve[this.expectedValueCurve.length - 1];
+		return this.finalExpectedValue;
 	}
 
 	/** @return {@code P(Detected via Access/Goal sensor)} at the final time point */
 	public double getFinalVertexDetectedProbability() {
-		return this.vertexDetectedProbabilityCurve[this.vertexDetectedProbabilityCurve.length - 1];
+		return this.finalVertexDetectedProbability;
 	}
 
 	/** @return {@code P(Detected during ongoing Step execution)} at the final time point */
 	public double getFinalStepOngoingDetectedProbability() {
-		return this.stepOngoingDetectedProbabilityCurve[this.stepOngoingDetectedProbabilityCurve.length - 1];
+		return this.finalStepOngoingDetectedProbability;
 	}
 
 	/** @return {@code P(Detected at Step failure)} at the final time point */
 	public double getFinalStepFailureDetectedProbability() {
-		return this.stepFailureDetectedProbabilityCurve[this.stepFailureDetectedProbabilityCurve.length - 1];
+		return this.finalStepFailureDetectedProbability;
 	}
 }

@@ -16,9 +16,15 @@ import qesm.project.graph.step.Step;
 import qesm.project.graph.step.StepBuilder;
 import qesm.project.graph.vertex.Access;
 import qesm.project.graph.vertex.Goal;
+import qesm.project.graph.vertex.Knowledge;
+import qesm.project.graph.vertex.Skill;
 import qesm.project.scenario.exception.TargetNotGoalException;
+import qesm.project.scenario.failcondition.AnyDetection;
 import qesm.project.scenario.failcondition.NeverFail;
 import qesm.project.scenario.goalcombination.GoalCombination;
+import qesm.project.scenario.strategy.Cautious;
+import qesm.project.scenario.strategy.Greedy;
+import qesm.project.scenario.strategy.LowHangingFruit;
 import qesm.project.scenario.strategy.Random;
 
 class AttackScenarioBuilderTest {
@@ -101,5 +107,77 @@ class AttackScenarioBuilderTest {
 	void exponentialRejectsNaNRate() {
 		assertThatExceptionOfType(InvalidDistributionRateException.class)
 			.isThrownBy(() -> Exponential.fromRate(Double.NaN));
+	}
+
+	@Test
+	void scenariosWithDistinctStrategyInstancesAreEqualAndDomainToStringsIncludeIdentifiers() {
+		UUID accessId = UUID.randomUUID();
+		UUID goalId = UUID.randomUUID();
+		UUID knowledgeId = UUID.randomUUID();
+		UUID skillId = UUID.randomUUID();
+		UUID scenarioId = UUID.randomUUID();
+
+		Access access = Access.create(accessId, "Foothold", NoneDistribution.get());
+		Goal goal = Goal.create(goalId, "CrownJewel", 50.0, NoneDistribution.get());
+		Knowledge knowledge = Knowledge.create(knowledgeId, "Creds");
+		Skill skill = Skill.create(skillId, "Exploit");
+
+		Step stepA = StepBuilder.create()
+			.withUuid(UUID.nameUUIDFromBytes("step".getBytes()))
+			.withName("Move")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(1.0))
+			.addRequirement(access)
+			.addOutcome(goal)
+			.build();
+		Step stepB = StepBuilder.create()
+			.withUuid(UUID.nameUUIDFromBytes("step".getBytes()))
+			.withName("Move")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(1.0))
+			.addRequirement(access)
+			.addRequirement(knowledge)
+			.addOutcome(goal)
+			.build();
+		assertThat(stepA).isNotEqualTo(stepB);
+		assertThat(stepA.hashCode()).isNotEqualTo(stepB.hashCode());
+
+		AttackGraph graph = AttackGraphBuilder.create()
+			.withUuid(UUID.randomUUID())
+			.withName("G")
+			.addVertex(access)
+			.addVertex(goal)
+			.addStep(stepA)
+			.build();
+
+		AttackScenario s1 = AttackScenarioBuilder.create()
+			.withUuid(scenarioId)
+			.withName("S")
+			.withGraph(graph)
+			.withTimeBound(15.0)
+			.withStrategy(new Greedy())
+			.withFailCondition(AnyDetection.get())
+			.addVertexToInitialMarking(access)
+			.addTarget(goal)
+			.build();
+		AttackScenario s2 = AttackScenarioBuilder.create()
+			.withUuid(scenarioId)
+			.withName("S")
+			.withGraph(graph)
+			.withTimeBound(15.0)
+			.withStrategy(new Greedy())
+			.withFailCondition(AnyDetection.get())
+			.addVertexToInitialMarking(access)
+			.addTarget(goal)
+			.build();
+
+		assertThat(s1).isEqualTo(s2).hasSameHashCodeAs(s2);
+		assertThat(new Random()).isEqualTo(new Random()).hasSameHashCodeAs(new Random());
+		assertThat(new Cautious()).isEqualTo(new Cautious()).hasSameHashCodeAs(new Cautious());
+		assertThat(new LowHangingFruit()).isEqualTo(new LowHangingFruit()).hasSameHashCodeAs(new LowHangingFruit());
+		assertThat(access.toString()).contains(accessId.toString(), "Foothold");
+		assertThat(goal.toString()).contains(goalId.toString(), "CrownJewel", "50.0");
+		assertThat(knowledge.toString()).contains(knowledgeId.toString(), "Creds");
+		assertThat(skill.toString()).contains(skillId.toString(), "Exploit");
 	}
 }

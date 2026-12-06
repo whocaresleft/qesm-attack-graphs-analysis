@@ -1,11 +1,20 @@
 package qesm.project;
 
+import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystemNotFoundException;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import qesm.project.analysis.AttackScenarioAnalyzer;
 import qesm.project.analysis.ScenarioAnalysisResult;
@@ -24,8 +33,9 @@ public final class Main {
 	private Main() {}
 
 	/**
-	 * Runs the folder-based scenario comparison pipeline and opens {@link ScenarioComparisonViewer}
-	 * unless {@code --no-gui} is supplied.
+	 * Runs the folder-based scenario pipeline: in {@code --no-gui} mode loads the scenarios in the
+	 * directory, analyzes the first scenario, and prints its summary table; otherwise opens
+	 * {@link ScenarioComparisonViewer}.
 	 *
 	 * @param args optional directory path followed by {@code --no-gui}
 	 */
@@ -36,13 +46,13 @@ public final class Main {
 			List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(scenariosDir);
 
 			double timeBound = scenarios.isEmpty() ? 30.0 : scenarios.get(0).getTimeBound();
-			double timeStep = AttackScenarioAnalyzer.DEFAULT_TIME_STEP;
+			double effectiveStep = Math.min(AttackScenarioAnalyzer.DEFAULT_TIME_STEP, timeBound);
 
 			List<ScenarioAnalysisResult> results = scenarios.isEmpty()
 				? List.of()
-				: List.of(AttackScenarioAnalyzer.get().analyze(scenarios.get(0), timeBound, timeStep));
+				: List.of(AttackScenarioAnalyzer.get().analyze(scenarios.get(0), timeBound, effectiveStep));
 
-			printComparisonSummary(scenariosDir, results, timeBound, timeStep);
+			printComparisonSummary(scenariosDir, results, timeBound, effectiveStep);
 		}
 		else {
 			ScenarioComparisonViewer.show(scenariosDir);
@@ -97,9 +107,41 @@ public final class Main {
 			if (url == null) {
 				throw new IllegalArgumentException("Missing resource directory: " + EXAMPLES_RESOURCE);
 			}
-			return Path.of(url.toURI());
-		} catch (URISyntaxException e) {
-			throw new IllegalStateException(e);
+			URI uri = url.toURI();
+			if ("jar".equalsIgnoreCase(uri.getScheme())) {
+				return extractJarExamplesToTempDir(uri);
+			}
+			return Path.of(uri);
+		} catch (URISyntaxException | IOException e) {
+			throw new IllegalStateException("Failed to resolve default examples directory", e);
+		}
+	}
+
+	private static Path extractJarExamplesToTempDir(URI uri) throws IOException {
+		FileSystem fs;
+		boolean closeFs = false;
+		try {
+			fs = FileSystems.getFileSystem(uri);
+		} catch (FileSystemNotFoundException ex) {
+			fs = FileSystems.newFileSystem(uri, Map.of());
+			closeFs = true;
+		}
+		try {
+			Path jarExamplesDir = fs.getPath(EXAMPLES_RESOURCE);
+			Path tempDir = Files.createTempDirectory("qesm-examples-");
+			tempDir.toFile().deleteOnExit();
+			try (Stream<Path> entries = Files.list(jarExamplesDir)) {
+				for (Path entry : entries.filter(Files::isRegularFile).toList()) {
+					Path target = tempDir.resolve(entry.getFileName().toString());
+					Files.copy(entry, target, StandardCopyOption.REPLACE_EXISTING);
+					target.toFile().deleteOnExit();
+				}
+			}
+			return tempDir;
+		} finally {
+			if (closeFs) {
+				fs.close();
+			}
 		}
 	}
 }

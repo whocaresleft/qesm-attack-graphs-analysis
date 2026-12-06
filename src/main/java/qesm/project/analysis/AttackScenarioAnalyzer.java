@@ -26,6 +26,7 @@ public final class AttackScenarioAnalyzer implements ScenarioAnalyzer {
 
 	private final ScenarioPetriNetMapper petriNetMapper;
 	private final TransientEngine transientEngine;
+	private final SirioSteadyStateEngine steadyStateEngine = new SirioSteadyStateEngine();
 
 	public AttackScenarioAnalyzer(ScenarioPetriNetMapper petriNetMapper, TransientEngine transientEngine) {
 		this.petriNetMapper = Objects.requireNonNull(petriNetMapper, "petriNetMapper must not be null");
@@ -87,6 +88,15 @@ public final class AttackScenarioAnalyzer implements ScenarioAnalyzer {
 		validateTimeParameters(timeBound, timeStep);
 
 		AttackScenarioPetriNet petriNet = this.petriNetMapper.map(scenario);
+		if (Double.isInfinite(timeBound)) {
+			SteadyStateSolution steadySolution = this.steadyStateEngine.compute(
+				petriNet.getNet(),
+				petriNet.getInitialMarking(),
+				petriNet.getStopMarkingCondition()
+			);
+			return TransientMetricsAggregator.aggregateSteadyState(scenario, petriNet, timeStep, steadySolution);
+		}
+
 		double[] timePoints = buildTimePoints(timeBound, timeStep);
 		TransientSolution solution = this.transientEngine.compute(
 			petriNet.getNet(),
@@ -149,8 +159,10 @@ public final class AttackScenarioAnalyzer implements ScenarioAnalyzer {
 	}
 
 	private static void validateTimeParameters(double timeBound, double timeStep) {
-		if (!Double.isFinite(timeBound) || timeBound <= 0.0) {
-			throw new IllegalArgumentException("timeBound must be finite and strictly positive: " + timeBound);
+		if (Double.isNaN(timeBound) || timeBound <= 0.0) {
+			throw new IllegalArgumentException(
+				"timeBound must be strictly positive (finite or +Infinity): " + timeBound
+			);
 		}
 		if (!Double.isFinite(timeStep) || timeStep <= 0.0 || timeStep > timeBound) {
 			throw new IllegalArgumentException(

@@ -3,7 +3,6 @@ package qesm.project.scenario;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -175,23 +174,5 @@ public final class AttackScenarioBuilder {
 		return "AttackScenarioBuilder [uuid=" + uuid + ", name=" + name + ", goalsRequired=" + goalsRequired + ", timeBound="
 				+ timeBound + ", graph=" + graph + ", initialMarking=" + initialMarking + ", targets=" + targets
 				+ ", strategy=" + strategy + ", failCondition=" + failCondition + "]";
-	}
-	@Override
-	public int hashCode() {
-		return Objects.hash(goalsRequired, graph, initialMarking, name, strategy, targets, timeBound, uuid, failCondition);
-	}
-	@Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		AttackScenarioBuilder other = (AttackScenarioBuilder) obj;
-		return goalsRequired == other.goalsRequired && Objects.equals(graph, other.graph)
-				&& Objects.equals(initialMarking, other.initialMarking) && Objects.equals(name, other.name)
-				&& Objects.equals(strategy, other.strategy) && Objects.equals(targets, other.targets)
-				&& Objects.equals(timeBound, other.timeBound) && Objects.equals(uuid, other.uuid) && Objects.equals(failCondition, other.failCondition);
 	}
 }

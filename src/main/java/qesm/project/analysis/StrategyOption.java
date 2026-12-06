@@ -1,5 +1,6 @@
 package qesm.project.analysis;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.ServiceLoader;
@@ -25,14 +26,13 @@ public record StrategyOption(
 		Objects.requireNonNull(factory, "factory must not be null");
 	}
 
-	public static List<@NonNull StrategyOption> loadAvailableStrategies() {
-		ServiceLoader<@NonNull AttackStrategy> loader = ServiceLoader.load(AttackStrategy.class);
-		return loader.stream()
-			.map(provider -> {
-				Class<? extends @NonNull AttackStrategy> type = provider.type();
-				return new StrategyOption(type, type.getSimpleName(), provider::get);
-			})
-			.toList();
+	public static List<StrategyOption> loadAvailableStrategies() {
+		List<StrategyOption> options = new ArrayList<>();
+		for (ServiceLoader.Provider<@NonNull AttackStrategy> provider : ServiceLoader.load(AttackStrategy.class).stream().toList()) {
+			Class<? extends AttackStrategy> type = provider.type();
+			options.add(new StrategyOption(type, type.getSimpleName(), provider::get));
+		}
+		return List.copyOf(options);
 	}
 
 	public static StrategyOption fromInstance(AttackStrategy strategy) {

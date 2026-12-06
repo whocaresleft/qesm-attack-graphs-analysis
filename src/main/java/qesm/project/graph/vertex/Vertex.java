@@ -8,7 +8,7 @@ public abstract class Vertex {
 	private final UUID uuid;
 	private final String name;
 	
-	public Vertex(UUID uuid, String name) {
+	protected Vertex(UUID uuid, String name) {
 		this.uuid = uuid;
 		this.name = name;
 	}

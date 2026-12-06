@@ -16,10 +16,9 @@
     <junit.version>5.11.0</junit.version>
     <assertj.version>3.27.7</assertj.version>
     <assertj.swing.version>3.17.1</assertj.swing.version>
-    <log4j.version>2.24.3</log4j.version>
     <mockito.version>4.11.0</mockito.version>
-    <picocli.version>4.7.7</picocli.version>
     <sirio.version>2.0.5</sirio.version>
+    <jspecify.version>1.0.0</jspecify.version>
     <jakarta.xml.bind.version>4.0.2</jakarta.xml.bind.version>
     <jaxb.version>4.0.5</jaxb.version>
     
@@ -27,11 +26,9 @@
     <maven.surefire.version>3.6.0</maven.surefire.version>
     <maven.surefire.report.version>3.6.0</maven.surefire.report.version>
     <maven.site.version>3.22.0</maven.site.version>
-    <maven.build-helper.version>3.6.1</maven.build-helper.version>
     <maven.jacoco.version>0.8.14</maven.jacoco.version>
     <maven.pitest.version>1.30.0</maven.pitest.version>
     <maven.pitest.junit5-plugin.version>1.2.3</maven.pitest.junit5-plugin.version>
-    <maven.failsafe.version>3.6.0</maven.failsafe.version>
   </properties>
 
   <dependencyManagement>
@@ -65,14 +62,6 @@
       </dependency>
       
       <dependency>
-        <groupId>org.apache.logging.log4j</groupId>
-        <artifactId>log4j-bom</artifactId>
-        <version>${log4j.version}</version>
-        <scope>import</scope>
-        <type>pom</type>
-      </dependency>
-      
-      <dependency>
         <groupId>org.mockito</groupId>
         <artifactId>mockito-bom</artifactId>
         <version>${mockito.version}</version>
@@ -81,15 +70,15 @@
       </dependency>
       
       <dependency>
-        <groupId>info.picocli</groupId>
-        <artifactId>picocli</artifactId>
-        <version>${picocli.version}</version>
-      </dependency>
-      
-      <dependency>
         <groupId>org.oris-tool</groupId>
         <artifactId>sirio</artifactId>
         <version>${sirio.version}</version>
+      </dependency>
+      
+      <dependency>
+        <groupId>org.jspecify</groupId>
+        <artifactId>jspecify</artifactId>
+        <version>${jspecify.version}</version>
       </dependency>
       
       <dependency>
@@ -133,30 +122,20 @@
     </dependency>
   
     <dependency>
-      <groupId>org.apache.logging.log4j</groupId>
-      <artifactId>log4j-core</artifactId>
-    </dependency>
-  
-    <dependency>
-      <groupId>org.apache.logging.log4j</groupId>
-      <artifactId>log4j-api</artifactId>
-    </dependency>
-  
-    <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
       <scope>test</scope>
     </dependency>
   
     <dependency>
-      <groupId>info.picocli</groupId>
-      <artifactId>picocli</artifactId>
-    </dependency>
-  
-  	<dependency>
-  	  <groupId>org.oris-tool</groupId>
+      <groupId>org.oris-tool</groupId>
       <artifactId>sirio</artifactId>
-  	</dependency>
+    </dependency>
+    
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
     
     <dependency>
       <groupId>jakarta.xml.bind</groupId>
@@ -194,83 +173,9 @@
         </plugin>
         
         <plugin>
-          <groupId>org.codehaus.mojo</groupId>
-          <artifactId>build-helper-maven-plugin</artifactId>
-          <version>${maven.build-helper.version}</version>
-          <executions>
-            <execution>
-              <id>add-test-source</id>
-              <phase>generate-test-sources</phase>
-              <goals>
-                <goal>add-test-source</goal>
-              </goals>
-              <configuration>
-                <sources>
-                  <source>src/it/java</source>
-                  <source>src/e2e/java</source>
-                </sources>
-              </configuration>
-            </execution>
-            
-            <execution>
-              <id>add-test-resource</id>
-              <phase>generate-test-resources</phase>
-              <goals>
-                <goal>add-test-resource</goal>
-              </goals>
-              <configuration>
-                <resources>
-                  <resource>
-                    <directory>src/it/resources</directory>
-                  </resource>
-                  <resource>
-                    <directory>src/e2e/resources</directory>
-                  </resource>
-                </resources>
-              </configuration>
-            </execution>
-          </executions>
-        </plugin>
-        
-        <plugin>
-          <artifactId>maven-failsafe-plugin</artifactId>
-          <version>${maven.failsafe.version}</version>
-          <executions>
-            <execution>
-              <id>default-it</id>
-              <goals>
-                <goal>integration-test</goal>
-                <goal>verify</goal>
-              </goals>
-            </execution>
-            
-            <execution>
-              <id>e2e-tests</id>
-              <goals>
-                <goal>integration-test</goal>
-                <goal>verify</goal>
-              </goals>
-              <configuration>
-                <excludes>
-                  <exclude>**/*IT.java</exclude>
-                </excludes>
-                <includes>
-                  <include>**/*E2E.java</include>
-                </includes>
-              </configuration>
-            </execution>
-          </executions>
-        </plugin>
-        
-        <plugin>
           <groupId>org.jacoco</groupId>
           <artifactId>jacoco-maven-plugin</artifactId>
           <version>${maven.jacoco.version}</version>
-          <configuration>
-            <excludes>
-              <!--<exclude>**/org/duckdns/whocaresleft/app/swing/*</exclude>-->
-            </excludes>
-          </configuration>
           <executions>
             <execution>
               <id>prepare-agent</id>
@@ -294,70 +199,6 @@
                 <goal>check</goal>
               </goals>
               <configuration>
-                <rules>
-                  <rule>
-                    <element>PACKAGE</element>
-                    <excludes>
-                      <!--<exclude>org.duckdns.whocaresleft.repository.mongo*</exclude>-->
-                    </excludes>
-                    <limits>
-                      <limit>
-                        <counter>LINE</counter>
-                        <value>COVEREDRATIO</value>
-                        <minimum>0.90</minimum>
-                      </limit>
-                    </limits>
-                  </rule>
-                </rules>
-              </configuration>
-            </execution>
-            
-            <execution>
-              <id>prepare-agent-integration</id>
-              <goals>
-                <goal>prepare-agent-integration</goal>
-              </goals>
-            </execution>
-            
-            <execution>
-              <id>merge-ut-it</id>
-              <phase>verify</phase>
-              <goals>
-                <goal>merge</goal>
-              </goals>
-              <configuration>
-                <fileSets>
-                  <fileSet>
-                    <directory>${project.build.directory}</directory>
-                    <includes>
-                      <include>jacoco.exec</include>
-                      <include>jacoco-it.exec</include>
-                    </includes>
-                  </fileSet>
-                </fileSets>
-                <destFile>${project.build.directory}/jacoco-merged.exec</destFile>
-              </configuration>
-            </execution>
-            
-            <execution>
-              <id>jacoco-report</id>
-              <phase>verify</phase>
-              <goals>
-                <goal>report</goal>
-              </goals>
-              <configuration>
-                <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
-              </configuration>
-            </execution>
-            
-            <execution>
-              <id>jacoco-ut-and-it-check</id>
-              <phase>verify</phase>
-              <goals>
-                <goal>check</goal>
-              </goals>
-              <configuration>
-                <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
                 <rules>
                   <rule>
                     <element>PACKAGE</element>
@@ -392,14 +233,11 @@
             </mutators>
             <failWhenNoMutations>false</failWhenNoMutations>
             <targetClasses>
-              <!--<param>org.duckdns.whocaresleft.core.Id</param>-->
+              <param>qesm.project.*</param>
             </targetClasses>
             <targetTests>
-              <!--<param>org.duckdns.whocaresleft.core.Id*</param>-->
+              <param>qesm.project.*Test</param>
             </targetTests>
-            <excludedClasses>
-              <!--<param>org.duckdns.whocaresleft.repository.mariadb.entity.*</param>-->
-            </excludedClasses>
             <mutationThreshold>90</mutationThreshold>
             <outputFormats>
               <outputFormat>HTML</outputFormat>
@@ -413,9 +251,6 @@
               <param>get*</param>
               <param>set*</param>
             </excludedMethods>
-            <avoidCallsTo>
-              <param>org.apache.logging.log4j</param>
-            </avoidCallsTo>
             <threads>1</threads>
             <timeoutFactor>2.0</timeoutFactor>
             <timeoutConstant>35000</timeoutConstant>

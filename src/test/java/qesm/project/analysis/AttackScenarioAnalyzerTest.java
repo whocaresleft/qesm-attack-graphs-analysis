@@ -19,6 +19,7 @@ import qesm.project.graph.step.Step;
 import qesm.project.graph.step.StepBuilder;
 import qesm.project.graph.vertex.Access;
 import qesm.project.graph.vertex.Goal;
+import qesm.project.graph.vertex.Skill;
 import qesm.project.scenario.AttackScenario;
 import qesm.project.scenario.AttackScenarioBuilder;
 import qesm.project.scenario.failcondition.AnyDetection;
@@ -448,6 +449,93 @@ public class AttackScenarioAnalyzerTest {
 	}
 
 	@Test
+	public void testAnalyzeDisambiguatesDuplicateNamesInStringKeyedMaps() {
+		Access entry = Access.create(uuid("a0"), "Entry", NoneDistribution.get());
+		Access dupAccess1 = Access.create(uuid("a1"), "SharedAccess", NoneDistribution.get());
+		Access dupAccess2 = Access.create(uuid("a2"), "SharedAccess", NoneDistribution.get());
+		Goal dupGoal1 = Goal.create(uuid("e1"), "SharedGoal", 10.0, NoneDistribution.get());
+		Goal dupGoal2 = Goal.create(uuid("e2"), "SharedGoal", 20.0, NoneDistribution.get());
+
+		Step stepBranch1 = StepBuilder.create()
+			.withUuid(uuid("b1"))
+			.withName("SharedStep")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(2.0))
+			.addRequirement(entry)
+			.addOutcome(dupAccess1)
+			.build();
+		Step stepBranch2 = StepBuilder.create()
+			.withUuid(uuid("b2"))
+			.withName("SharedStep")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(1.0))
+			.addRequirement(entry)
+			.addOutcome(dupAccess2)
+			.build();
+		Step finish1 = StepBuilder.create()
+			.withUuid(uuid("b3"))
+			.withName("Finish1")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(2.0))
+			.addRequirement(dupAccess1)
+			.addOutcome(dupGoal1)
+			.build();
+		Step finish2 = StepBuilder.create()
+			.withUuid(uuid("b4"))
+			.withName("Finish2")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(1.5))
+			.addRequirement(dupAccess2)
+			.addOutcome(dupGoal2)
+			.build();
+
+		AttackGraph duplicateNamesGraph = AttackGraphBuilder.create()
+			.withUuid(uuid("d0"))
+			.withName("Duplicate Names Graph")
+			.addVertex(entry)
+			.addVertex(dupAccess1)
+			.addVertex(dupAccess2)
+			.addVertex(dupGoal1)
+			.addVertex(dupGoal2)
+			.addStep(stepBranch1)
+			.addStep(stepBranch2)
+			.addStep(finish1)
+			.addStep(finish2)
+			.build();
+
+		AttackScenario scenario = AttackScenarioBuilder.create()
+			.withUuid(uuid("d1"))
+			.withName("Duplicate Names Scenario")
+			.withGraph(duplicateNamesGraph)
+			.withGoalCombination(GoalCombination.ALL)
+			.withTimeBound(10.0)
+			.withStrategy(new Random())
+			.withFailCondition(NeverFail.get())
+			.addVertexToInitialMarking(entry)
+			.addTarget(dupGoal1)
+			.addTarget(dupGoal2)
+			.build();
+
+		ScenarioAnalysisResult result = this.analyzer.analyze(scenario, 10.0, 0.5);
+
+		assertThat(result.getAccessExposureTimes()).hasSize(3);
+		assertThat(result.getAccessReachProbabilities()).hasSize(3);
+		assertThat(result.getGoalReachProbabilities()).hasSize(2);
+		assertThat(result.getStepExecutionTimes()).hasSize(4);
+
+		assertThat(result.getAccessReachProbabilities().values())
+			.allSatisfy(prob -> assertThat(prob).isBetween(0.0, 1.0));
+		assertThat(result.getGoalReachProbabilities().values())
+			.allSatisfy(prob -> assertThat(prob).isBetween(0.0, 1.0));
+		assertThat(result.getAccessExposureTimes())
+			.containsKeys("Entry", "SharedAccess (" + uuid("a1") + ")", "SharedAccess (" + uuid("a2") + ")");
+		assertThat(result.getGoalReachProbabilities())
+			.containsKeys("SharedGoal (" + uuid("e1") + ")", "SharedGoal (" + uuid("e2") + ")");
+		assertThat(result.getStepExecutionTimes())
+			.containsKeys("Finish1", "Finish2", "SharedStep (" + uuid("b1") + ")", "SharedStep (" + uuid("b2") + ")");
+	}
+
+	@Test
 	public void testAnalyzeWhenArgumentsAreInvalidThrowsIllegalArgumentException() {
 		AttackScenario scenario = buildScenario("Valid", new Random(), AnyDetection.get(), 10.0, this.accessA1);
 
@@ -460,7 +548,9 @@ public class AttackScenarioAnalyzerTest {
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyze(scenario, Double.NaN, 0.5));
 		assertThatExceptionOfType(IllegalArgumentException.class)
-			.isThrownBy(() -> this.analyzer.analyze(scenario, Double.POSITIVE_INFINITY, 0.5));
+			.isThrownBy(() -> this.analyzer.analyze(scenario, Double.NEGATIVE_INFINITY, 0.5));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.analyzer.analyze(scenario, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyze(scenario, 10.0, 0.0));
 		assertThatExceptionOfType(IllegalArgumentException.class)
@@ -479,6 +569,137 @@ public class AttackScenarioAnalyzerTest {
 			.isThrownBy(() -> this.analyzer.analyzeAll(List.of(), 0.0));
 		assertThatExceptionOfType(IllegalArgumentException.class)
 			.isThrownBy(() -> this.analyzer.analyzeAll(List.of(scenario), 12.0));
+	}
+
+	@Test
+	public void testAnalyzeInfiniteTimeBoundWithAnyDetectionMatchesAsymptoticTransientValues() {
+		AttackScenario scenario = buildScenario(
+			"InfiniteAnyDetection",
+			new Greedy(),
+			AnyDetection.get(),
+			Double.POSITIVE_INFINITY,
+			this.accessA1
+		);
+
+		ScenarioAnalysisResult infiniteResult = this.analyzer.analyze(scenario);
+		ScenarioAnalysisResult asymptoticTransient = this.analyzer.analyze(scenario, 250.0, 0.05);
+
+		assertThat(infiniteResult.hasTimeSeries()).isFalse();
+		assertThat(infiniteResult.getTimeBound()).isEqualTo(Double.POSITIVE_INFINITY);
+		assertThat(infiniteResult.getTimePoints()).isEmpty();
+		assertThat(infiniteResult.getGoalProbabilityCurve()).isEmpty();
+		assertThat(infiniteResult.getDetectedProbabilityCurve()).isEmpty();
+		assertThat(infiniteResult.getInProgressProbabilityCurve()).isEmpty();
+		assertThat(infiniteResult.getExpectedValueCurve()).isEmpty();
+		assertThat(infiniteResult.getVertexDetectedProbabilityCurve()).isEmpty();
+		assertThat(infiniteResult.getStepOngoingDetectedProbabilityCurve()).isEmpty();
+		assertThat(infiniteResult.getStepFailureDetectedProbabilityCurve()).isEmpty();
+
+		assertThat(infiniteResult.getFinalInProgressProbability()).isCloseTo(0.0, within(EPSILON));
+		assertThat(infiniteResult.getFinalGoalProbability() + infiniteResult.getFinalDetectedProbability())
+			.isCloseTo(1.0, within(EPSILON));
+
+		assertThat(infiniteResult.getFinalGoalProbability())
+			.isCloseTo(asymptoticTransient.getFinalGoalProbability(), within(1e-2));
+		assertThat(infiniteResult.getFinalDetectedProbability())
+			.isCloseTo(asymptoticTransient.getFinalDetectedProbability(), within(1e-2));
+		assertThat(infiniteResult.getFinalExpectedValue())
+			.isCloseTo(asymptoticTransient.getFinalExpectedValue(), within(1e-1));
+		assertThat(infiniteResult.getMeanAttackDuration())
+			.isCloseTo(asymptoticTransient.getMeanAttackDuration(), within(1e-2));
+		assertThat(infiniteResult.getAccessExposureTime(this.accessA1.getUuid()))
+			.isCloseTo(asymptoticTransient.getAccessExposureTime(this.accessA1.getUuid()), within(1e-2));
+
+		for (String stepName : asymptoticTransient.getStepExecutionTimes().keySet()) {
+			assertThat(infiniteResult.getStepExecutionTimes().get(stepName).doubleValue())
+				.isCloseTo(asymptoticTransient.getStepExecutionTimes().get(stepName).doubleValue(), within(1e-2));
+		}
+
+		List<AttackScenario> shipped = ScenarioDirectoryLoader.get().loadScenarios(Path.of("src/main/resources/examples"));
+		List<ScenarioAnalysisResult> shippedResults = this.analyzer.analyzeAll(shipped, 0.5);
+		assertThat(shippedResults).hasSize(shipped.size());
+	}
+
+	@Test
+	public void testAnalyzeInfiniteTimeBoundWithNeverFailHandlesRetriesAndDeadlock() {
+		Access start = Access.create(uuid("c1"), "Start", NoneDistribution.get());
+		Skill missingSkill = Skill.create(uuid("c2"), "MissingSkill");
+		Goal target = Goal.create(uuid("c3"), "Target", 10.0, NoneDistribution.get());
+
+		Step retryableStep = StepBuilder.create()
+			.withUuid(uuid("c4"))
+			.withName("RetryStep")
+			.withSuccessProbability(0.5)
+			.withFailureProbability(0.5)
+			.withDuration(Exponential.fromRate(2.0))
+			.addRequirement(start)
+			.addOutcome(target)
+			.build();
+
+		AttackGraph reachableGraph = AttackGraphBuilder.create()
+			.withUuid(uuid("c5"))
+			.withName("ReachableNeverFail")
+			.addVertex(start)
+			.addVertex(target)
+			.addStep(retryableStep)
+			.build();
+
+		AttackScenario reachableScenario = AttackScenarioBuilder.create()
+			.withUuid(uuid("c6"))
+			.withName("Reachable NeverFail INF")
+			.withGraph(reachableGraph)
+			.withGoalCombination(GoalCombination.ANY)
+			.withTimeBound(Double.POSITIVE_INFINITY)
+			.withStrategy(new Random())
+			.withFailCondition(NeverFail.get())
+			.addVertexToInitialMarking(start)
+			.addTarget(target)
+			.build();
+
+		ScenarioAnalysisResult reachableResult = this.analyzer.analyze(reachableScenario);
+		assertThat(reachableResult.getFinalGoalProbability()).isCloseTo(1.0, within(EPSILON));
+		assertThat(reachableResult.getFinalInProgressProbability()).isCloseTo(0.0, within(EPSILON));
+		assertThat(reachableResult.getMeanAttackDuration()).isCloseTo(1.0, within(EPSILON));
+
+		Step blockedStep = StepBuilder.create()
+			.withUuid(uuid("c7"))
+			.withName("BlockedStep")
+			.withSuccessProbability(1.0)
+			.withDuration(Exponential.fromRate(1.0))
+			.addRequirement(start)
+			.addRequirement(missingSkill)
+			.addOutcome(target)
+			.build();
+
+		AttackGraph deadlockGraph = AttackGraphBuilder.create()
+			.withUuid(uuid("c8"))
+			.withName("DeadlockGraph")
+			.addVertex(start)
+			.addVertex(missingSkill)
+			.addVertex(target)
+			.addStep(blockedStep)
+			.build();
+
+		AttackScenario deadlockScenario = AttackScenarioBuilder.create()
+			.withUuid(uuid("c9"))
+			.withName("Deadlock NeverFail INF")
+			.withGraph(deadlockGraph)
+			.withGoalCombination(GoalCombination.ANY)
+			.withTimeBound(Double.POSITIVE_INFINITY)
+			.withStrategy(new Random())
+			.withFailCondition(NeverFail.get())
+			.addVertexToInitialMarking(start)
+			.addTarget(target)
+			.build();
+
+		ScenarioAnalysisResult deadlockResult = this.analyzer.analyze(deadlockScenario);
+		assertThat(deadlockResult.getFinalGoalProbability()).isCloseTo(0.0, within(EPSILON));
+		assertThat(deadlockResult.getFinalInProgressProbability()).isCloseTo(1.0, within(EPSILON));
+		assertThat(deadlockResult.getMeanAttackDuration()).isEqualTo(Double.POSITIVE_INFINITY);
+		assertThat(deadlockResult.getAccessExposureTime(start.getUuid())).isEqualTo(Double.POSITIVE_INFINITY);
+
+		CriticalPointReport report = CriticalPointEvaluator.get().evaluate(deadlockResult);
+		assertThat(report.accessByUuid().get(start.getUuid()).heatTier()).isEqualTo(4);
 	}
 
 	private AttackScenario buildScenario(

@@ -48,6 +48,6 @@ public final class Goal extends Vertex implements Requirement, Outcome {
 
 	@Override
 	public String toString() {
-		return "Goal [value=" + value + ", detectionTime=" + detectionTime + "]";
+		return "Goal [uuid=" + getUuid() + ", name=" + getName() + ", value=" + value + ", detectionTime=" + detectionTime + "]";
 	}
 }

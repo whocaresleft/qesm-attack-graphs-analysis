@@ -18,7 +18,7 @@ import qesm.project.scenario.AttackScenario;
  * A goal is reachable if it is produced by the step itself or by any step that (transitively)
  * requires one of its outcomes. Steps that lead to no goal keep the base weight {@code 1}.
  */
-public class Greedy implements AttackStrategy {
+public final class Greedy implements AttackStrategy {
 	
 	@Override
 	public double weightOf(Step step, AttackScenario scenario) {
@@ -56,5 +56,20 @@ public class Greedy implements AttackStrategy {
 			if (vertices.contains(requirement.getUuid())) return true;
 		}
 		return false;
+	}
+
+	@Override
+	public int hashCode() {
+		return Greedy.class.hashCode();
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		return obj instanceof Greedy;
+	}
+
+	@Override
+	public String toString() {
+		return "Greedy";
 	}
 }

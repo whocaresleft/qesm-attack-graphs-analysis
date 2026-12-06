@@ -14,7 +14,6 @@ import java.awt.Rectangle;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -184,7 +183,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		);
 	}
 
-	@SuppressWarnings("null")
 	private ScenarioComparisonViewer(
 		Path directory,
 		List<AttackScenario> initialScenarios,
@@ -507,7 +505,6 @@ public class ScenarioComparisonViewer extends JPanel {
 		}
 	}
 
-	@SuppressWarnings("null")
 	private void setStrategies(List<StrategyOption> strategies) {
 		this.syncingStrategies = true;
 		try {
@@ -771,7 +768,13 @@ public class ScenarioComparisonViewer extends JPanel {
 	}
 
 	private void displayResults(List<ScenarioAnalysisResult> results, double timeStep) {
+		if (results.isEmpty()) {
+			return;
+		}
 		this.comparisonTableModel.setRowCount(0);
+		ScenarioAnalysisResult best = results.get(0);
+		double minTimeBound = best.getTimeBound();
+		double maxTimeBound = best.getTimeBound();
 		for (ScenarioAnalysisResult result : results) {
 			AttackScenario scenario = result.getScenario();
 			this.comparisonTableModel.addRow(new Object[] {
@@ -786,24 +789,15 @@ public class ScenarioComparisonViewer extends JPanel {
 				String.format(Locale.US, "%.3f", Double.valueOf(result.getMeanAttackDuration())),
 				Integer.valueOf(result.getReachableMarkingsCount())
 			});
+			if (result.getFinalGoalProbability() > best.getFinalGoalProbability()) {
+				best = result;
+			}
+			minTimeBound = Math.min(minTimeBound, result.getTimeBound());
+			maxTimeBound = Math.max(maxTimeBound, result.getTimeBound());
 		}
 
 		this.chartsTabs.displayResults(results);
 
-		@SuppressWarnings("null")
-		ScenarioAnalysisResult best = results.stream()
-			.max(Comparator.comparingDouble(ScenarioAnalysisResult::getFinalGoalProbability))
-			.orElseThrow();
-		@SuppressWarnings("null")
-		double minTimeBound = results.stream()
-			.mapToDouble(ScenarioAnalysisResult::getTimeBound)
-			.min()
-			.orElseThrow();
-		@SuppressWarnings("null")
-		double maxTimeBound = results.stream()
-			.mapToDouble(ScenarioAnalysisResult::getTimeBound)
-			.max()
-			.orElseThrow();
 		String horizonText = Double.compare(minTimeBound, maxTimeBound) == 0
 			? "t = 0.." + Double.toString(maxTimeBound)
 			: "t = per-scenario (" + Double.toString(minTimeBound) + ".." + Double.toString(maxTimeBound) + ")";
@@ -922,13 +916,13 @@ public class ScenarioComparisonViewer extends JPanel {
 		EventQueue.invokeLater(afterVisible);
 	}
 
-	private static final class ToggleListSelectionModel extends DefaultListSelectionModel {
+	static final class ToggleListSelectionModel extends DefaultListSelectionModel {
 		private boolean gestureStarted = false;
 
 		@Override
 		public void setSelectionInterval(int index0, int index1) {
-			if (index0 == index1) {
-				if (getValueIsAdjusting() && this.gestureStarted) {
+			if (index0 == index1 && getValueIsAdjusting()) {
+				if (this.gestureStarted) {
 					return;
 				}
 				if (isSelectedIndex(index0)) {
@@ -936,9 +930,7 @@ public class ScenarioComparisonViewer extends JPanel {
 				} else {
 					super.addSelectionInterval(index0, index0);
 				}
-				if (getValueIsAdjusting()) {
-					this.gestureStarted = true;
-				}
+				this.gestureStarted = true;
 			} else {
 				super.setSelectionInterval(index0, index1);
 			}

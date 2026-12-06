@@ -77,6 +77,7 @@ public final class AttackScenario {
 		return goalsRequired == other.goalsRequired && Objects.equals(graph, other.graph)
 				&& Objects.equals(initialMarking, other.initialMarking) && Objects.equals(name, other.name)
 				&& Objects.equals(strategy, other.strategy) && Objects.equals(targets, other.targets)
-				&& Objects.equals(timeBound, other.timeBound) && Objects.equals(uuid, other.uuid) && Objects.equals(failCondition, other.failCondition);
+				&& Double.doubleToLongBits(timeBound) == Double.doubleToLongBits(other.timeBound)
+				&& Objects.equals(uuid, other.uuid) && Objects.equals(failCondition, other.failCondition);
 	}
 }

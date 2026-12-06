@@ -72,7 +72,7 @@ public final class Step {
 	@Override
 	public int hashCode() {
 		return Objects.hash(detectionTime, duration, failureDetectedProbability, failureProbability, name,
-				successProbability, uuid);
+				successProbability, uuid, requires, produces);
 	}
 
 	@Override

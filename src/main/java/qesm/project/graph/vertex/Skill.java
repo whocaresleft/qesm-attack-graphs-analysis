@@ -13,4 +13,9 @@ public final class Skill extends Vertex implements Requirement {
 	public static Skill create(UUID uuid, String name) {
 		return new Skill(uuid, name);
 	}
+
+	@Override
+	public String toString() {
+		return "Skill [uuid=" + getUuid() + ", name=" + getName() + "]";
+	}
 }

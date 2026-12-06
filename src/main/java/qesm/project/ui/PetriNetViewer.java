@@ -9,7 +9,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -1105,10 +1104,9 @@ public class PetriNetViewer extends JPanel {
 		return mapping;
 	}
 
-	@SuppressWarnings("null")
 	private static List<Place> sortedPlaces(Collection<Place> input) {
 		List<Place> places = new ArrayList<>(input);
-		places.sort(Comparator.comparing(Place::getName));
+		places.sort((a, b) -> a.getName().compareTo(b.getName()));
 		return places;
 	}
 

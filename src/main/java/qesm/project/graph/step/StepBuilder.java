@@ -124,4 +124,12 @@ public final class StepBuilder {
 		if (sum > 1.0 + epsilon) throw new StepProbabilitySumOverOneException(sum);
 		if (Double.isNaN(sum) || sum < 1.0 - epsilon) throw new StepProbabilitySumUnderOneException(sum);
 	}
+
+	@Override
+	public String toString() {
+		return "StepBuilder [uuid=" + uuid + ", name=" + name + ", successProbability=" + successProbability
+				+ ", failureProbability=" + failureProbability + ", failureDetectedProbability="
+				+ failureDetectedProbability + ", duration=" + duration + ", detectionTime=" + detectionTime
+				+ ", requires=" + requires + ", produces=" + produces + "]";
+	}
 }
