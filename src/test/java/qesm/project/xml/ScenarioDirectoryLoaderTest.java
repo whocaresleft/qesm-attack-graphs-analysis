@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import qesm.project.scenario.AttackScenario;
+import qesm.project.scenario.strategy.Cautious;
+import qesm.project.scenario.strategy.Greedy;
+import qesm.project.scenario.strategy.LowHangingFruit;
 import qesm.project.scenario.strategy.Random;
 import qesm.project.xml.exception.XmlLoadingException;
 import qesm.project.xml.exception.XmlMappingException;
@@ -34,13 +37,13 @@ public class ScenarioDirectoryLoaderTest {
 		assertThat(scenarios)
 			.extracting(scenario -> scenario.getName())
 			.containsExactly(
-				"SCADA - Insider (Advise Baseline)",
+				"SCADA - Insider",
 				"SCADA - External Nation-State",
 				"SCADA - Disgruntled Admin",
-				"Cloud Production - EDR Stealth Breach",
-				"Enterprise Network - Crown Jewels Heist",
-				"Web DMZ - Incident Containment Race",
-				"Demo - Single Step Translation"
+				"Cloud - High Detection",
+				"Enterprise - High Value",
+				"Web DMZ - Fast Paths",
+				"Single-Step Demo"
 			);
 		assertThat(scenarios)
 			.extracting(scenario -> scenario.getGraph().getName())
@@ -53,9 +56,13 @@ public class ScenarioDirectoryLoaderTest {
 				"Web-DMZ-Race-Attack-Graph",
 				"Single-Step-Attack-Graph"
 			);
-		for (AttackScenario scenario : scenarios) {
-			assertThat(scenario.getStrategy()).isInstanceOf(Random.class);
-		}
+		assertThat(scenarios.get(0).getStrategy()).isInstanceOf(Cautious.class);
+		assertThat(scenarios.get(1).getStrategy()).isInstanceOf(LowHangingFruit.class);
+		assertThat(scenarios.get(2).getStrategy()).isInstanceOf(LowHangingFruit.class);
+		assertThat(scenarios.get(3).getStrategy()).isInstanceOf(Cautious.class);
+		assertThat(scenarios.get(4).getStrategy()).isInstanceOf(Greedy.class);
+		assertThat(scenarios.get(5).getStrategy()).isInstanceOf(LowHangingFruit.class);
+		assertThat(scenarios.get(6).getStrategy()).isInstanceOf(Random.class);
 		for (int i = 0; i < 6; i++) {
 			assertThat(scenarios.get(i).getGraph().getVertices()).hasSize(20);
 			assertThat(scenarios.get(i).getGraph().getSteps()).hasSize(18);

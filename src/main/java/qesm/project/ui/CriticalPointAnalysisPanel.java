@@ -97,10 +97,10 @@ public class CriticalPointAnalysisPanel extends JPanel {
 	private final JLabel summaryLabel = new JLabel();
 	private final JTabbedPane rankingsTabs = new JTabbedPane();
 	private final DefaultTableModel accessTableModel = createReadOnlyTableModel(
-		new String[] { "Access", "Origin", "Exposure tau", "P(reach)", "Sensor", "P(catch)" }
+		new String[] { "Access", "Origin", "Exposure tau", "P(reach)", "Detection Rate", "P(catch)" }
 	);
 	private final DefaultTableModel stepTableModel = createReadOnlyTableModel(
-		new String[] { "Step", "Exec tau", "Det Rate", "P(catch)" }
+		new String[] { "Step", "Execution tau", "Detection Rate", "P(catch)" }
 	);
 	private final DefaultTableModel goalTableModel = createReadOnlyTableModel(
 		new String[] { "Goal", "Value", "P(reach)", "E[Damage]" }
@@ -274,8 +274,8 @@ public class CriticalPointAnalysisPanel extends JPanel {
 		this.rankingsTabs.addTab("Attack Steps", UiTheme.styleScrollPane(new JScrollPane(this.stepTable)));
 		this.rankingsTabs.addTab("Goals", UiTheme.styleScrollPane(new JScrollPane(this.goalTable)));
 
-		applyColumnWidths(this.accessTable, new int[] { 70, 65, 85, 65, 95, 65 });
-		applyColumnWidths(this.stepTable, new int[] { 175, 75, 95, 75 });
+		applyColumnWidths(this.accessTable, new int[] { 58, 72, 92, 68, 110, 68 });
+		applyColumnWidths(this.stepTable, new int[] { 185, 110, 115, 90 });
 		applyColumnWidths(this.goalTable, new int[] { 145, 70, 90, 95 });
 
 		this.accessTable.getSelectionModel().addListSelectionListener(e -> {
@@ -355,7 +355,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 	private JPanel createSidebar() {
 		JPanel sidebar = new JPanel(new BorderLayout(0, 8));
 		sidebar.setOpaque(false);
-		sidebar.setPreferredSize(new Dimension(455, 560));
+		sidebar.setPreferredSize(new Dimension(500, 560));
 
 		JPanel summaryContent = new JPanel(new BorderLayout());
 		summaryContent.setBackground(UiTheme.BG_SURFACE);
@@ -367,7 +367,7 @@ public class CriticalPointAnalysisPanel extends JPanel {
 			"Selected Node Defense Info",
 			UiTheme.styleScrollPane(new JScrollPane(this.detailsArea))
 		);
-		detailsCard.setPreferredSize(new Dimension(445, 155));
+		detailsCard.setPreferredSize(new Dimension(490, 145));
 
 		JSplitPane middleBottomSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, rankingsCard, detailsCard);
 		middleBottomSplit.setResizeWeight(0.65);

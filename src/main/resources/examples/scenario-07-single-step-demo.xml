@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000007"
-                name="Demo - Single Step Translation"
+                name="Single-Step Demo"
                 strategy="random"
                 goalsRequired="ANY"
                 timeBound="INF">

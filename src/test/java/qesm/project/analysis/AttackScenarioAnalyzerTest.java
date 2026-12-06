@@ -229,7 +229,7 @@ public class AttackScenarioAnalyzerTest {
 	public void testAnalyzeShippedStrategyShowcaseScenariosDemonstrateEachWinningStrategy() {
 		List<AttackScenario> scenarios = ScenarioDirectoryLoader.get().loadScenarios(Path.of("src/main/resources/examples"));
 
-		// Cloud Production - EDR Stealth Breach: Cautious wins
+		// Cloud - High Detection: Cautious wins
 		List<ScenarioAnalysisResult> cloudResults = analyzeAcrossAllStrategies(scenarios.get(3));
 		ScenarioAnalysisResult cloudCautious = resultForStrategy(cloudResults, "Cautious");
 		for (ScenarioAnalysisResult other : cloudResults) {
@@ -239,7 +239,7 @@ public class AttackScenarioAnalyzerTest {
 			}
 		}
 
-		// Enterprise Network - Crown Jewels Heist: Greedy wins
+		// Enterprise - High Value: Greedy wins
 		List<ScenarioAnalysisResult> enterpriseResults = analyzeAcrossAllStrategies(scenarios.get(4));
 		ScenarioAnalysisResult enterpriseGreedy = resultForStrategy(enterpriseResults, "Greedy");
 		ScenarioAnalysisResult enterpriseRandom = resultForStrategy(enterpriseResults, "Random");
@@ -253,7 +253,7 @@ public class AttackScenarioAnalyzerTest {
 		assertThat(enterpriseGreedy.getMeanAttackDuration()).isLessThan(enterpriseRandom.getMeanAttackDuration());
 		assertThat(enterpriseGreedy.getMeanAttackDuration()).isLessThan(enterpriseCautious.getMeanAttackDuration());
 
-		// Web DMZ - Incident Containment Race: LowHangingFruit wins
+		// Web DMZ - Fast Paths: LowHangingFruit wins
 		List<ScenarioAnalysisResult> webResults = analyzeAcrossAllStrategies(scenarios.get(5));
 		ScenarioAnalysisResult webLhf = resultForStrategy(webResults, "LowHangingFruit");
 		for (ScenarioAnalysisResult other : webResults) {

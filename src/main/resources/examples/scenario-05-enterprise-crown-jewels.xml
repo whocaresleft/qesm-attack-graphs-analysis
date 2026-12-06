@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000005"
-                name="Enterprise Network - Crown Jewels Heist"
-                strategy="random"
+                name="Enterprise - High Value"
+                strategy="greedy"
                 goalsRequired="ANY"
                 timeBound="25.0">
   <graph ref="00000000-0000-0000-0000-000000000003"/>

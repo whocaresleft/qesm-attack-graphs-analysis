@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000002"
                 name="SCADA - External Nation-State"
-                strategy="random"
+                strategy="low-hanging-fruit"
                 goalsRequired="ANY"
                 timeBound="30.0">
   <graph ref="00000000-0000-0000-0000-000000000001"/>

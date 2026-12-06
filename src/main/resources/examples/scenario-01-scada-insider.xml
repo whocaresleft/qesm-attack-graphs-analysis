@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000001"
-                name="SCADA - Insider (Advise Baseline)"
-                strategy="random"
+                name="SCADA - Insider"
+                strategy="cautious"
                 goalsRequired="ANY"
                 timeBound="30.0">
   <graph ref="00000000-0000-0000-0000-000000000001"/>

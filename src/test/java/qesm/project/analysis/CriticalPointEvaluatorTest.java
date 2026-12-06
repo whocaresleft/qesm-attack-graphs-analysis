@@ -94,7 +94,6 @@ class CriticalPointEvaluatorTest {
 		assertThat(firstAccess.initial()).isTrue();
 		assertThat(firstAccess.heatTier()).isEqualTo(4);
 		assertThat(report.priorityAccessRecommendation()).contains(firstAccess);
-		assertThat(firstAccess.recommendation()).contains("HIGH PRIORITY", "A1_Unmonitored");
 
 		AccessCriticality monitoredAccess = report.accessByUuid().get(acquiredMonitored.getUuid());
 		assertThat(monitoredAccess.monitored()).isTrue();
@@ -111,12 +110,15 @@ class CriticalPointEvaluatorTest {
 
 		assertThat(CriticalPointEvaluator.formatOverviewDetails(report))
 			.contains("OVERVIEW: CriticalEval", "Primary Observer Target: A1_Unmonitored");
-		assertThat(CriticalPointEvaluator.formatAccessDetails(monitoredAccess))
-			.contains("ACCESS PLACE: A2_Monitored", "MONITORED");
-		assertThat(CriticalPointEvaluator.formatStepDetails(fastMetrics))
-			.contains("ATTACK STEP: FastStep", "Defense Recommendation:");
-		assertThat(CriticalPointEvaluator.formatGoalDetails(goalMetrics))
-			.contains("GOAL TARGET: G1_Primary (Scenario Target)");
+		String accessDetails = CriticalPointEvaluator.formatAccessDetails(monitoredAccess);
+		assertThat(accessDetails).contains("ACCESS PLACE: A2_Monitored", "MONITORED");
+		assertThat(accessDetails).doesNotContain("Defense Recommendation:");
+		String stepDetails = CriticalPointEvaluator.formatStepDetails(fastMetrics);
+		assertThat(stepDetails).contains("ATTACK STEP: FastStep", "Combined P(catch):");
+		assertThat(stepDetails).doesNotContain("Defense Recommendation:");
+		String goalDetails = CriticalPointEvaluator.formatGoalDetails(goalMetrics);
+		assertThat(goalDetails).contains("GOAL TARGET: G1_Primary (Scenario Target)");
+		assertThat(goalDetails).doesNotContain("Defense Recommendation:");
 		assertThat(CriticalPointEvaluator.formatTraitVertexDetails(secret, true))
 			.contains("ATTACKER ATTRIBUTE: K1_Secret", "Initially granted: Yes");
 	}

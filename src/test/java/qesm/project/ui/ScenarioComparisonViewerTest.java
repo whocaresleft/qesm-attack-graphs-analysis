@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.awt.Dimension;
+import java.awt.Frame;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -649,6 +650,44 @@ public class ScenarioComparisonViewerTest {
 		assertThat(petriNetWindow.target().getTitle()).contains("Scenario - Cautious", "[Cautious]");
 
 		petriNetWindow.close();
+	}
+
+	@Test
+	public void testRepeatedClicksReuseExistingPetriNetAndCriticalPointWindows() {
+		this.window.button("openPetriNetButton").click();
+		FrameFixture firstPetriWindow = WindowFinder.findFrame("petriNetViewerFrame").using(this.window.robot());
+		firstPetriWindow.requireVisible();
+		Frame firstPetriFrame = firstPetriWindow.target();
+		assertThat(firstPetriFrame.getTitle()).contains("Scenario - Random", "[Random]");
+
+		// Switch selection while Petri Net Viewer is still open -> reuses the same JFrame
+		this.window.list("scenarioList").clickItem(2);
+		this.window.list("scenarioList").clickItem(0);
+		this.window.button("openPetriNetButton").click();
+
+		FrameFixture reusedPetriWindow = WindowFinder.findFrame("petriNetViewerFrame").using(this.window.robot());
+		reusedPetriWindow.requireVisible();
+		assertThat(reusedPetriWindow.target()).isSameAs(firstPetriFrame);
+		assertThat(reusedPetriWindow.target().getTitle()).contains("Scenario - Cautious", "[Cautious]");
+
+		this.window.button("openCriticalPointButton").click();
+		FrameFixture firstCriticalWindow = WindowFinder.findFrame("criticalPointAnalysisFrame").using(this.window.robot());
+		firstCriticalWindow.requireVisible();
+		Frame firstCriticalFrame = firstCriticalWindow.target();
+		assertThat(firstCriticalFrame.getTitle()).contains("Scenario - Cautious", "[Cautious]");
+
+		// Switch selection while Critical Point Analysis is still open -> reuses the same JFrame
+		this.window.list("scenarioList").clickItem(1);
+		this.window.list("scenarioList").clickItem(2);
+		this.window.button("openCriticalPointButton").click();
+
+		FrameFixture reusedCriticalWindow = WindowFinder.findFrame("criticalPointAnalysisFrame").using(this.window.robot());
+		reusedCriticalWindow.requireVisible();
+		assertThat(reusedCriticalWindow.target()).isSameAs(firstCriticalFrame);
+		assertThat(reusedCriticalWindow.target().getTitle()).contains("Scenario - Greedy", "[Greedy]");
+
+		reusedPetriWindow.close();
+		reusedCriticalWindow.close();
 	}
 
 	@Test

@@ -22,7 +22,7 @@ import qesm.project.scenario.AttackScenario;
 
 /**
  * Evaluates a {@link ScenarioAnalysisResult} to rank critical accesses, steps, and goals,
- * compute heat tiers, pick the highest-priority observer placement, and format defense guidance.
+ * compute heat tiers, pick the highest-priority observer placement, and format node metrics.
  */
 public final class CriticalPointEvaluator {
 
@@ -73,9 +73,8 @@ public final class CriticalPointEvaluator {
 				double catchProb = result.getDetectionProbabilityForOwner(access.getUuid());
 				boolean initial = initialUuids.contains(access.getUuid());
 				int tier = computeHeatTier(exposure, maxAccessExp);
-				String recommendation = accessRecommendation(access, initial, exposure, monitored, catchProb);
 				AccessCriticality metrics = new AccessCriticality(
-					access, initial, exposure, reachProb, monitored, detRate, catchProb, tier, recommendation
+					access, initial, exposure, reachProb, monitored, detRate, catchProb, tier
 				);
 				accessMetrics.add(metrics);
 				accessByUuid.put(access.getUuid(), metrics);
@@ -88,9 +87,8 @@ public final class CriticalPointEvaluator {
 				boolean isTarget = targetUuids.contains(goal.getUuid());
 				boolean initial = initialUuids.contains(goal.getUuid());
 				int tier = computeHeatTier(reachProb, maxGoalReach);
-				String recommendation = goalRecommendation(reachProb);
 				GoalCriticality metrics = new GoalCriticality(
-					goal, isTarget, initial, reachProb, expectedDamage, monitored, detRate, catchProb, tier, recommendation
+					goal, isTarget, initial, reachProb, expectedDamage, monitored, detRate, catchProb, tier
 				);
 				goalMetrics.add(metrics);
 				goalByUuid.put(goal.getUuid(), metrics);
@@ -102,8 +100,7 @@ public final class CriticalPointEvaluator {
 			double ongoingDetRate = effectiveDetectionRate(step.getDetectionTime());
 			double catchProb = result.getDetectionProbabilityForOwner(step.getUuid());
 			int tier = computeHeatTier(execTime, maxStepExec);
-			String recommendation = stepRecommendation(step, execTime, ongoingDetRate);
-			StepCriticality metrics = new StepCriticality(step, execTime, ongoingDetRate, catchProb, tier, recommendation);
+			StepCriticality metrics = new StepCriticality(step, execTime, ongoingDetRate, catchProb, tier);
 			stepMetrics.add(metrics);
 			stepByUuid.put(step.getUuid(), metrics);
 		}
@@ -204,12 +201,11 @@ public final class CriticalPointEvaluator {
 		sb.append(String.format(Locale.US, "Active Exposure tau(A): %.3f  |  P(reached at T): %s%n",
 			Double.valueOf(m.exposureTime()), formatPercent(m.reachProbability())));
 		if (m.monitored()) {
-			sb.append(String.format(Locale.US, "Sensor Status: MONITORED (rate = %.4f)  |  P(catch) = %.4f%n",
+			sb.append(String.format(Locale.US, "Sensor Status: MONITORED (rate = %.4f)  |  P(catch) = %.4f",
 				Double.valueOf(m.detectionRate()), Double.valueOf(m.catchProbability())));
 		} else {
-			sb.append("Sensor Status: UNMONITORED (no observer installed)\n");
+			sb.append("Sensor Status: UNMONITORED (no observer installed)");
 		}
-		sb.append("\nDefense Recommendation: ").append(m.recommendation());
 		return sb.toString();
 	}
 
@@ -227,11 +223,10 @@ public final class CriticalPointEvaluator {
 		));
 		sb.append(String.format(
 			Locale.US,
-			"Step Detection -> Ongoing rate: %s  |  Combined P(catch): %.4f%n",
+			"Step Detection -> Ongoing rate: %s  |  Combined P(catch): %.4f",
 			m.ongoingDetRate() > 0.0 ? String.format(Locale.US, "%.4f", Double.valueOf(m.ongoingDetRate())) : "none",
 			Double.valueOf(m.catchProbability())
 		));
-		sb.append("\nDefense Recommendation: ").append(m.recommendation());
 		return sb.toString();
 	}
 
@@ -246,10 +241,9 @@ public final class CriticalPointEvaluator {
 			Double.valueOf(m.expectedDamage())
 		));
 		sb.append(m.monitored()
-			? String.format(Locale.US, "Goal Sensor: MONITORED (rate=%.4f, P(catch)=%.4f)%n",
+			? String.format(Locale.US, "Goal Sensor: MONITORED (rate=%.4f, P(catch)=%.4f)",
 				Double.valueOf(m.detectionRate()), Double.valueOf(m.catchProbability()))
-			: "Goal Sensor: UNMONITORED\n");
-		sb.append("\nDefense Recommendation: ").append(m.recommendation());
+			: "Goal Sensor: UNMONITORED");
 		return sb.toString();
 	}
 
@@ -282,46 +276,6 @@ public final class CriticalPointEvaluator {
 			return Optional.of(bestUnmonitored);
 		}
 		return Optional.ofNullable(bestAcquired != null ? bestAcquired : bestActive);
-	}
-
-	private static String accessRecommendation(
-		Access access,
-		boolean initial,
-		double exposureTime,
-		boolean monitored,
-		double catchProbability
-	) {
-		if (exposureTime <= EPSILON) {
-			return "Inactive in this scenario under the current initial marking and strategy; no sensor needed here.";
-		}
-		if (!monitored) {
-			return "HIGH PRIORITY - Deploy an observer at "
-				+ access.getName()
-				+ " to exploit " + String.format(Locale.US, "%.2f", Double.valueOf(exposureTime))
-				+ " time units of unmonitored attacker dwelling time.";
-		}
-		if (!initial) {
-			return "Harden prerequisites leading to this acquired foothold or increase its detection rate (already intercepts "
-				+ formatPercent(catchProbability) + " of runs).";
-		}
-		return "Attacker starts here; increase this sensor rate or add downstream observers along outgoing steps.";
-	}
-
-	private static String stepRecommendation(Step step, double executionTime, double ongoingDetRate) {
-		if (executionTime <= EPSILON) {
-			return "This step is rarely or never executed under the selected strategy.";
-		}
-		if (ongoingDetRate <= 0.0 && step.getFailureDetectedProbability() <= 0.0) {
-			return "High-traffic unmonitored transition; add IDS monitoring during execution or strengthen its input/output Access sensors.";
-		}
-		return "Bottleneck step on active attack path; strengthening step monitoring or hardening its required Accesses slows/intercepts attackers.";
-	}
-
-	private static String goalRecommendation(double reachProbability) {
-		if (reachProbability <= EPSILON) {
-			return "Not reached within horizon T under this strategy.";
-		}
-		return "High-impact target; harden the hottest incoming Access places and steps feeding into this Goal.";
 	}
 
 	private static Set<UUID> collectInitialUuids(AttackScenario scenario) {

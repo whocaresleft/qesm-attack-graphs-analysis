@@ -3,7 +3,7 @@ package qesm.project.analysis;
 import qesm.project.graph.vertex.Access;
 
 /**
- * Blue-team criticality metrics and defense recommendation for an {@link Access} vertex.
+ * Blue-team criticality metrics for an {@link Access} vertex.
  */
 public record AccessCriticality(
 	Access access,
@@ -13,6 +13,5 @@ public record AccessCriticality(
 	boolean monitored,
 	double detectionRate,
 	double catchProbability,
-	int heatTier,
-	String recommendation
+	int heatTier
 ) {}

@@ -11,13 +11,17 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -113,6 +117,7 @@ public class ScenarioComparisonViewer extends JPanel {
 	private final DefaultTableModel comparisonTableModel;
 	private final JTable comparisonTable;
 	private final ComparisonChartsTabs chartsTabs = new ComparisonChartsTabs();
+	private final Map<String, JFrame> openChildFrames = new HashMap<>();
 
 	/**
 	 * Creates the comparison dashboard by loading all scenarios found in {@code initialDirectory}.
@@ -906,12 +911,36 @@ public class ScenarioComparisonViewer extends JPanel {
 		int height,
 		Runnable afterVisible
 	) {
+		JFrame existing = this.openChildFrames.get(frameName);
+		if (existing != null && existing.isDisplayable()) {
+			existing.setTitle(title);
+			existing.getContentPane().removeAll();
+			existing.getContentPane().add(content, BorderLayout.CENTER);
+			existing.revalidate();
+			existing.repaint();
+			if ((existing.getExtendedState() & Frame.ICONIFIED) != 0) {
+				existing.setExtendedState(existing.getExtendedState() & ~Frame.ICONIFIED);
+			}
+			existing.setVisible(true);
+			existing.toFront();
+			existing.requestFocus();
+			EventQueue.invokeLater(afterVisible);
+			return;
+		}
+
 		JFrame frame = new JFrame(title);
 		frame.setName(frameName);
 		frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 		frame.getContentPane().add(content, BorderLayout.CENTER);
 		frame.setSize(width, height);
 		frame.setLocationRelativeTo(this);
+		frame.addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowClosed(WindowEvent e) {
+				ScenarioComparisonViewer.this.openChildFrames.remove(frameName, frame);
+			}
+		});
+		this.openChildFrames.put(frameName, frame);
 		frame.setVisible(true);
 		EventQueue.invokeLater(afterVisible);
 	}

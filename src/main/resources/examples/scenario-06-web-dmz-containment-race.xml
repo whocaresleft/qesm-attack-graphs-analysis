@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <attackScenario uuid="10000000-0000-0000-0000-000000000006"
-                name="Web DMZ - Incident Containment Race"
-                strategy="random"
+                name="Web DMZ - Fast Paths"
+                strategy="low-hanging-fruit"
                 goalsRequired="ANY"
                 timeBound="15.0">
   <graph ref="00000000-0000-0000-0000-000000000004"/>
