@@ -152,6 +152,42 @@
   <build>
     <pluginManagement>
       <plugins>
+      	<plugin>
+      	  <artifactId>maven-jar-plugin</artifactId>
+      	  <version>2.4</version>
+      	  <configuration>
+      	    <archive>
+      	      <manifest>
+      	        <mainClass>qesm.project.Main</mainClass>
+      	      </manifest>
+      	    </archive>
+      	  </configuration>
+      	</plugin>
+      
+      	<plugin>
+      	  <groupId>org.apache.maven.plugins</groupId>
+      	  <artifactId>maven-assembly-plugin</artifactId>
+      	  <version>2.5.1</version>
+      	  <executions>
+      	    <execution>
+      	      <phase>package</phase>
+      	      <goals>
+      	        <goal>single</goal>
+      	      </goals>
+      	      <configuration>
+      	        <descriptorRefs>
+      	          <descriptorRef>jar-with-dependencies</descriptorRef>
+      	        </descriptorRefs>
+      	        <archive>
+      	          <manifest>
+      	            <mainClass>qesm.project.Main</mainClass>
+      	          </manifest>
+      	        </archive>
+      	      </configuration>
+      	    </execution>
+      	  </executions>
+      	</plugin>
+      
         <plugin>
           <artifactId>maven-compiler-plugin</artifactId>
           <version>${maven.compiler.version}</version>
@@ -258,5 +294,12 @@
         </plugin>
       </plugins>
     </pluginManagement>
+    
+    <plugins>
+      <plugin>
+  	    <groupId>org.apache.maven.plugins</groupId>
+  	    <artifactId>maven-assembly-plugin</artifactId>
+      </plugin>
+    </plugins>
   </build>
 </project>
